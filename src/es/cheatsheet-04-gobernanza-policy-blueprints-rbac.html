@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — 04 · Gobernanza: Policy, Blueprints, RBAC, management groups y tenants</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — 04 · Gobernanza: Policy, Blueprints, RBAC, management groups y tenants</h1>
+<h2>1. Jerarquía y el muro del tenant</h2>
+<pre>Tenant de Microsoft Entra ID  ← frontera absoluta: nada la cruza
+└── Root management group
+    └── Management groups (hasta 6 niveles, sin contar Root MG ni suscripciones)
+        └── Suscripciones
+            └── Resource groups
+                └── Recursos</pre>
+<ul>
+  <li><strong>RBAC, Policy, Blueprints y management groups heredan hacia abajo</strong> y <strong>nunca cruzan tenants</strong>.</li>
+  <li>"Mínimo de asignaciones / management groups / definiciones" → <strong>cuenta tenants</strong> y aplica en el root MG de cada uno.</li>
+  <li>Ejemplo: 2 tenants con 10 + 5 suscripciones → Network Contributor con <strong>2 asignaciones</strong> (una por root MG).</li>
+  <li>Los <strong>resource groups</strong> no limitan la asociación técnica entre recursos (un NSG en RG2 puede asociarse a una subnet en RG1); solo son ciclo de vida, RBAC y Policy scope. La suscripción y la región sí limitan.</li>
+  <li><strong>Tags</strong>, no resource groups, para agrupar por dimensión de negocio (departamento, centro de coste). Un recurso solo puede estar en un RG.</li>
+</ul>
+<h2>2. Azure Policy: efectos</h2>
+<table>
+  <colgroup>
+    <col style='width:22.45%'>
+    <col style='width:29.78%'>
+    <col style='width:9.78%'>
+    <col style='width:11.22%'>
+    <col style='width:11.22%'>
+    <col style='width:15.54%'>
+  </colgroup>
+  <thead>
+    <tr><th>Efecto</th><th>Qué hace</th><th>Recursos nuevos</th><th>Recursos existentes</th><th>Remediation task</th><th>Identidad necesaria</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Deny</strong></td><td>Bloquea la creación / actualización</td><td>✓ bloquea</td><td>Marca no conforme</td><td>✗</td><td>—</td></tr>
+    <tr><td><strong>Audit</strong></td><td>Solo registra no cumplimiento</td><td>✓ registra</td><td>✓ registra</td><td>✗</td><td>—</td></tr>
+    <tr><td><strong>AuditIfNotExists</strong></td><td>Audita si falta un recurso relacionado</td><td>✓</td><td>✓</td><td>✗</td><td>—</td></tr>
+    <tr><td><strong>Append</strong></td><td>Añade campos / tags al crear; <strong>deniega si hay conflicto</strong></td><td>✓</td><td>✗</td><td>✗</td><td>—</td></tr>
+    <tr><td><strong>Modify</strong></td><td>Añade / reemplaza / elimina <strong>tags y propiedades</strong> del recurso</td><td>✓</td><td>✓</td><td>✓</td><td>Managed identity + <strong>Contributor</strong></td></tr>
+    <tr><td><strong>DeployIfNotExists (DINE)</strong></td><td>Despliega una <strong>plantilla ARM</strong> si falta algo (sub-recurso, extensión, diagnostic setting)</td><td>✓</td><td>✓</td><td>✓</td><td>Managed identity + rol del despliegue</td></tr>
+    <tr><td><strong>Disabled</strong></td><td>Desactiva sin borrar</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+    <tr><td><strong>Manual</strong></td><td>Exige atestación humana en controles regulatorios no automatizables; inicia en <em>Unknown</em></td><td>—</td><td>—</td><td>✗</td><td>—</td></tr>
+    <tr><td><strong>Audit / Deny / Mutate (AKS)</strong></td><td>Add-on de <strong>Kubernetes/AKS</strong> con Gatekeeper v3 (sustituye al legacy EnforceOPAConstraint / Rego)</td><td>✓</td><td>✓</td><td>✗</td><td>—</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>Tags heredados del RG, nuevos y existentes, con remediación → <strong>Modify</strong>.</li>
+  <li>Habilitar TDE con plantilla, agente AMA, diagnostic settings → <strong>DeployIfNotExists</strong>.</li>
+  <li>Solo al crear y sin remediar → Append.</li>
+  <li>Remediación: <strong>managed identity</strong> (no service principal) con el <strong>mínimo rol</strong> (Contributor para tags; nunca User Access Administrator, que gestiona RBAC).</li>
+  <li>Evaluación: al asignar, al cambiar un recurso y <strong>cada 24 h</strong>; bajo demanda solo con <strong>CLI ( az policy state trigger-scan ) / PowerShell / REST</strong>, no desde el portal.</li>
+  <li>Alertas / eventos de no cumplimiento → diagnostic setting a Log Analytics + alerta de tipo <strong>Log</strong>, o <strong>Event Grid</strong> (PolicyStateChanged) para automatización por eventos.</li>
+  <li>Policy <strong>≠</strong> RBAC: Policy gobierna configuraciones; RBAC gobierna permisos. Policy no puede asignar roles.</li>
+  <li>Policy a nivel de management group con <strong>exclusiones</strong> para suscripciones concretas.</li>
+  <li>Una <strong>Initiative</strong> (iniciativa) agrupa definiciones para asignarlas juntas.</li>
+</ul>
+<h2>3. Azure Blueprints (obsoleto / retirada ene 2027 — usar Template Specs + Deployment Stacks)</h2>
+<table>
+  <colgroup>
+    <col style='width:18.71%'>
+    <col style='width:46.62%'>
+    <col style='width:22.01%'>
+    <col style='width:12.66%'>
+  </colgroup>
+  <thead>
+    <tr><th>Elemento</th><th>Dónde se crea</th><th>Cuántos</th><th>Se cuenta por</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Management group</strong></td><td>Uno por tenant (mínimo)</td><td>= tenants</td><td>Tenants</td></tr>
+    <tr><td><strong>Blueprint definition</strong></td><td>En el management group (para reutilizar) o en una suscripción</td><td>= jerarquías donde reutilizar</td><td>Tenants</td></tr>
+    <tr><td><strong>Blueprint assignment</strong></td><td><strong>Por suscripción</strong> destino</td><td>= suscripciones destino</td><td>Suscripciones</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>Artefactos: resource groups, plantillas ARM, <strong>role assignments</strong>, policy assignments.</li>
+  <li>Ejemplo East (Sub1, Sub2) / West (Sub3, Sub4): <strong>2 MG · 2 definiciones · 4 asignaciones</strong>.</li>
+  <li>"Minimize definitions" → definir en el <strong>root MG</strong> de cada tenant. "Assignments" → una por suscripción.</li>
+  <li>Para RBAC + Policy + estructura repetible a escala → preferir <strong>Bicep/ARM + Deployment Stacks</strong> (opera a nivel de <strong>RG / Suscripción / Management Group</strong> con <strong>denySettings</strong> contra cambios no autorizados y <strong>actionOnUnmanage</strong> para desasociar/borrar recursos eliminados) + <strong>Template Specs</strong>; Blueprints es obsoleto (solo preguntas legacy).</li>
+</ul>
+<h2>4. RBAC</h2>
+<table>
+  <colgroup>
+    <col style='width:37.99%'>
+    <col style='width:62.01%'>
+  </colgroup>
+  <thead>
+    <tr><th>Concepto</th><th>Detalle de examen</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Owner</strong></td><td>Todo + gestionar asignaciones. Necesario para <strong>cambiar el directorio (tenant) de una suscripción</strong> (requiere cuenta en ambos tenants; <strong>borra RBAC, Managed Identities, Policies y vínculos con Key Vault</strong>)</td></tr>
+    <tr><td><strong>Contributor</strong></td><td>Todo salvo RBAC. Suficiente para remediar tags, crear un Recovery Services vault</td></tr>
+    <tr><td><strong>Reader</strong></td><td>Solo lectura</td></tr>
+    <tr><td><strong>User Access Administrator</strong></td><td>Gestión RBAC sin restricciones (puede asignar cualquier rol, incl. Owner, a cualquiera)</td></tr>
+    <tr><td><strong>Role Based Access Control Administrator (+ condiciones ABAC)</strong></td><td>Delegación RBAC de mínimo privilegio: ABAC limita <strong>qué roles</strong> (ej. excluir Owner) y <strong>a quién</strong> (ej. solo Grupos) puede asignar. En plano de datos, ABAC filtra Blob Storage por <strong>blob index tags</strong> (evita el límite de 4.000 asignaciones/suscripción)</td></tr>
+    <tr><td><strong>Network Contributor</strong></td><td>Redes; aplicar en el root MG de cada tenant</td></tr>
+    <tr><td><strong>Roles custom</strong></td><td>Definir en el <strong>management group</strong> para reutilizar en todas las suscripciones; DataActions para plano de datos (blobs, files)</td></tr>
+    <tr><td><strong>Global Administrator + "Access management for Azure resources"</strong></td><td><strong>Elevate access</strong>: User Access Administrator en / ; para suscripciones sin ningún Owner. Vía PIM y revertir después</td></tr>
+    <tr><td><strong>Site Recovery Contributor / Operator</strong></td><td>Operar replicación / ejecutar failover; ninguno crea el vault (eso Contributor)</td></tr>
+    <tr><td><strong>Resource-context vs workspace-context</strong> (Log Analytics)</td><td>Resource-context: ver solo logs de los recursos donde tienes RBAC; recomendado hub-spoke</td></tr>
+    <tr><td><strong>Resource locks</strong></td><td>CanNotDelete / ReadOnly; aplican incluso a Owners; se heredan</td></tr>
+    <tr><td><strong>Resource Guard</strong></td><td>En <strong>otra suscripción/tenant</strong>; exige rol allí para operaciones críticas de backup (anti-ransomware, separation of duties)</td></tr>
+  </tbody>
+</table>
+<h2>5. Cost Management y organización</h2>
+<ul>
+  <li><strong>Tags</strong> + Cost Management → informes por departamento; Policy (Modify) garantiza que existan.</li>
+  <li><strong>Budgets</strong> con alertas; <strong>Azure Advisor</strong> recomendaciones (no actúa).</li>
+  <li><strong>Management groups</strong> para estructurar EA / divisiones; <strong>subscriptions</strong> como límite de facturación y cuota.</li>
+</ul>
+<h2>6. Árbol de decisión</h2>
+<pre>¿Qué pide?
+├─ Bloquear una configuración .................................. Policy Deny
+├─ Solo detectar ............................................... Policy Audit
+├─ Añadir/corregir tags o propiedades, nuevos y existentes ..... Policy Modify + managed identity + Contributor
+├─ Desplegar algo que falta con plantilla ARM ................... Policy DeployIfNotExists
+├─ Gobernanza en clúster AKS .................................... Policy add-on (Gatekeeper v3: Audit/Deny/Mutate)
+├─ Delegar asignación de roles excluyendo Owner ................. RBAC Administrator + condiciones ABAC
+├─ Permisos para todas las suscripciones con mínimo esfuerzo ... RBAC en root MG (uno por tenant)
+├─ Reutilizar rol custom en muchas suscripciones ................ Definir en MG
+├─ Paquete repetible RBAC + Policy + estructura ................. Bicep + Deployment Stacks (legacy: Blueprints)
+├─ Impedir borrar un RG incluso a Owners ........................ Resource lock / Policy Deny delete
+├─ Suscripción sin administradores tras mover de tenant ......... Global Admin + elevate access
+├─ Mover suscripción a otro tenant .............................. Owner en la suscripción
+├─ Proteger backups de administradores comprometidos ............ Resource Guard en otra suscripción
+└─ Agrupar recursos por departamento para reportar .............. Tags (+ Policy)</pre>
+<h2>7. Señales → respuesta</h2>
+<table>
+  <colgroup>
+    <col style='width:62.16%'>
+    <col style='width:37.84%'>
+  </colgroup>
+  <thead>
+    <tr><th>Enunciado</th><th>Respuesta</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"minimum number of role assignments" + management groups</td><td>Número de tenants</td></tr>
+    <tr><td>"minimum management groups / blueprint definitions"</td><td>Número de tenants</td></tr>
+    <tr><td>"minimum blueprint assignments"</td><td>Número de suscripciones destino</td></tr>
+    <tr><td>"remediation tasks" + "tags"</td><td>Modify, identidad administrada (managed identity) y Contributor</td></tr>
+    <tr><td>"remediation tasks" + "ARM template"</td><td>DeployIfNotExists</td></tr>
+    <tr><td>"trigger on-demand compliance scan"</td><td>Azure CLI / PowerShell / REST</td></tr>
+    <tr><td>"change the directory of a subscription"</td><td>Rol Owner (en ambos tenants; borra RBAC y MIs)</td></tr>
+    <tr><td>"delegate role assignment, exclude Owner / groups only"</td><td>Role Based Access Control Administrator + ABAC</td></tr>
+    <tr><td>"authorize blob access by attributes / avoid 4,000 RBAC limit"</td><td>ABAC en plano de datos con blob index tags</td></tr>
+    <tr><td>"no accounts have permissions on the subscription"</td><td>Global Administrator (elevar acceso)</td></tr>
+    <tr><td>"create and manage the Recovery Services vault"</td><td>Contributor</td></tr>
+    <tr><td>"group resources by department" + "compliance reports"</td><td>Tags + Azure Policy</td></tr>
+    <tr><td>"ransomware" + "require a role in another subscription"</td><td>Resource Guard</td></tr>
+    <tr><td>"MSP manages other tenants"</td><td>Lighthouse</td></tr>
+  </tbody>
+</table>
+<h2>8. Errores a evitar</h2>
+<ol>
+  <li>Asignar Blueprints en el management group → las <strong>asignaciones son por suscripción</strong>; en el MG va la <strong>definición</strong>.</li>
+  <li>Append para recursos existentes → no remedia; Modify.</li>
+  <li>Service principal para remediación → managed identity.</li>
+  <li>User Access Administrator para escribir tags → Contributor.</li>
+  <li>Creer que un MG o un rol cruza tenants.</li>
+
+  <li>Reorganizar resource groups para agrupar por departamento → tags.</li>
+  <li>Buscar el botón de "evaluar ahora" en el portal → no existe.</li>
+</ol>
+</body></html>

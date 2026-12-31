@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — 04 · Governance: Policy, Blueprints, RBAC, management groups and tenants</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — 04 · Governance: Policy, Blueprints, RBAC, management groups and tenants</h1>
+<h2>1. Hierarchy and the tenant wall</h2>
+<pre>Microsoft Entra ID tenant  ← absolute boundary: nothing crosses it
+└── Root management group
+    └── Management groups (up to 6 levels, excluding Root MG &amp; Subscriptions)
+        └── Subscriptions
+            └── Resource groups
+                └── Resources</pre>
+<ul>
+  <li><strong>RBAC, Policy, Blueprints and management groups inherit downwards</strong> and <strong>never cross tenants</strong>.</li>
+  <li>"Minimum number of assignments / management groups / definitions" → <strong>count tenants</strong> and apply at the root MG of each one.</li>
+  <li>Example: 2 tenants with 10 + 5 subscriptions → Network Contributor with <strong>2 assignments</strong> (one per root MG).</li>
+  <li><strong>Resource groups</strong> do not limit the technical association between resources (an NSG in RG2 can be associated with a subnet in RG1); they are only lifecycle, RBAC and Policy scope. The subscription and the region do limit it.</li>
+  <li><strong>Tags</strong>, not resource groups, to group by business dimension (department, cost center). A resource can only be in one RG.</li>
+</ul>
+<h2>2. Azure Policy: effects</h2>
+<table>
+  <colgroup>
+    <col style='width:22.01%'>
+    <col style='width:31.51%'>
+    <col style='width:9.5%'>
+    <col style='width:10.94%'>
+    <col style='width:11.22%'>
+    <col style='width:14.82%'>
+  </colgroup>
+  <thead>
+    <tr><th>Effect</th><th>What it does</th><th>New resources</th><th>Existing resources</th><th>Remediation task</th><th>Identity required</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Deny</strong></td><td>Blocks creation / update</td><td>✓ blocks</td><td>Flags as non-compliant</td><td>✗</td><td>—</td></tr>
+    <tr><td><strong>Audit</strong></td><td>Only logs non-compliance</td><td>✓ logs</td><td>✓ logs</td><td>✗</td><td>—</td></tr>
+    <tr><td><strong>AuditIfNotExists</strong></td><td>Audits if a related resource is missing</td><td>✓</td><td>✓</td><td>✗</td><td>—</td></tr>
+    <tr><td><strong>Append</strong></td><td>Adds fields / tags at creation; <strong>denies on conflict</strong></td><td>✓</td><td>✗</td><td>✗</td><td>—</td></tr>
+    <tr><td><strong>Modify</strong></td><td>Adds / replaces / removes <strong>tags and properties</strong> of the resource</td><td>✓</td><td>✓</td><td>✓</td><td>Managed identity + <strong>Contributor</strong></td></tr>
+    <tr><td><strong>DeployIfNotExists (DINE)</strong></td><td>Deploys an <strong>ARM template</strong> if something is missing (sub-resource, extension, diagnostic setting)</td><td>✓</td><td>✓</td><td>✓</td><td>Managed identity + deployment role</td></tr>
+    <tr><td><strong>Disabled</strong></td><td>Disables without deleting</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+    <tr><td><strong>Manual</strong></td><td>Requires human attestation for non-automated regulatory controls; starts <em>Unknown</em></td><td>—</td><td>—</td><td>✗</td><td>—</td></tr>
+    <tr><td><strong>Audit / Deny / Mutate (AKS)</strong></td><td><strong>Kubernetes/AKS</strong> add-on via Gatekeeper v3 (replaces legacy EnforceOPAConstraint / Rego)</td><td>✓</td><td>✓</td><td>✗</td><td>—</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>Tags inherited from the RG, new and existing, with remediation → <strong>Modify</strong>.</li>
+  <li>Enable TDE with a template, AMA agent, diagnostic settings → <strong>DeployIfNotExists</strong>.</li>
+  <li>Only at creation and without remediation → Append.</li>
+  <li>Remediation: <strong>managed identity</strong> (not service principal) with the <strong>minimum role</strong> (Contributor for tags; never User Access Administrator, which manages RBAC).</li>
+  <li>Evaluation: on assignment, when a resource changes and <strong>every 24 h</strong>; on demand only via <strong>CLI ( az policy state trigger-scan ) / PowerShell / REST</strong>, not from the portal.</li>
+  <li>Non-compliance alerts / events → diagnostic setting to Log Analytics + <strong>Log</strong> alert, or <strong>Event Grid</strong> (PolicyStateChanged) for event-driven reactions.</li>
+  <li>Policy <strong>≠</strong> RBAC: Policy governs configurations; RBAC governs permissions. Policy cannot assign roles.</li>
+  <li>Policy at management group level with <strong>exclusions</strong> for specific subscriptions.</li>
+  <li>An <strong>Initiative</strong> groups definitions so they can be assigned together.</li>
+</ul>
+<h2>3. Azure Blueprints (obsolete / retiring Jan 2027 — use Template Specs + Deployment Stacks)</h2>
+<table>
+  <colgroup>
+    <col style='width:19.28%'>
+    <col style='width:44.17%'>
+    <col style='width:25.04%'>
+    <col style='width:11.51%'>
+  </colgroup>
+  <thead>
+    <tr><th>Element</th><th>Where it is created</th><th>How many</th><th>Counted by</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Management group</strong></td><td>One per tenant (minimum)</td><td>= tenants</td><td>Tenants</td></tr>
+    <tr><td><strong>Blueprint definition</strong></td><td>In the management group (for reuse) or in a subscription</td><td>= hierarchies where it is reused</td><td>Tenants</td></tr>
+    <tr><td><strong>Blueprint assignment</strong></td><td><strong>Per target subscription</strong></td><td>= target subscriptions</td><td>Subscriptions</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>Artifacts: resource groups, ARM templates, <strong>role assignments</strong>, policy assignments.</li>
+  <li>Example East (Sub1, Sub2) / West (Sub3, Sub4): <strong>2 MG · 2 definitions · 4 assignments</strong>.</li>
+  <li>"Minimize definitions" → define at the <strong>root MG</strong> of each tenant. "Assignments" → one per subscription.</li>
+  <li>For RBAC + Policy + repeatable structure at scale → prefer <strong>Bicep/ARM + Deployment Stacks</strong> (works at <strong>RG / Subscription / Management Group</strong> scope with <strong>denySettings</strong> to block drift and <strong>actionOnUnmanage</strong> to detach/delete removed resources) + <strong>Template Specs</strong>; Blueprints is obsolete (legacy exam questions only).</li>
+</ul>
+<h2>4. RBAC</h2>
+<table>
+  <colgroup>
+    <col style='width:37.41%'>
+    <col style='width:62.59%'>
+  </colgroup>
+  <thead>
+    <tr><th>Concept</th><th>Exam detail</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Owner</strong></td><td>Everything + manage assignments. Required to <strong>change the directory (tenant) of a subscription</strong> (account must exist in both tenants; <strong>wipes RBAC, Managed Identities, Policies &amp; Key Vault bindings</strong>)</td></tr>
+    <tr><td><strong>Contributor</strong></td><td>Everything except RBAC. Enough to remediate tags, create a Recovery Services vault</td></tr>
+    <tr><td><strong>Reader</strong></td><td>Read only</td></tr>
+    <tr><td><strong>User Access Administrator</strong></td><td>Unrestricted RBAC management (can assign any role, incl. Owner, to anyone)</td></tr>
+    <tr><td><strong>Role Based Access Control Administrator (+ ABAC conditions)</strong></td><td>Least-privilege RBAC delegation: ABAC conditions restrict <strong>which roles</strong> (e.g. exclude Owner) and <strong>to which principals</strong> (e.g. Groups only) an admin can assign. Data-plane ABAC filters Blob Storage by <strong>blob index tags</strong> (avoids the 4,000 role assignments/subscription limit)</td></tr>
+    <tr><td><strong>Network Contributor</strong></td><td>Networking; apply at the root MG of each tenant</td></tr>
+    <tr><td><strong>Custom roles</strong></td><td>Define at the <strong>management group</strong> to reuse across all subscriptions; DataActions for the data plane (blobs, files)</td></tr>
+    <tr><td><strong>Global Administrator + "Access management for Azure resources"</strong></td><td><strong>Elevate access</strong>: User Access Administrator at / ; for subscriptions with no Owner. Via PIM and revert afterwards</td></tr>
+    <tr><td><strong>Site Recovery Contributor / Operator</strong></td><td>Operate replication / run failover; neither creates the vault (that is Contributor)</td></tr>
+    <tr><td><strong>Resource-context vs workspace-context</strong> (Log Analytics)</td><td>Resource-context: see only logs of the resources where you have RBAC; recommended for hub-spoke</td></tr>
+    <tr><td><strong>Resource locks</strong></td><td>CanNotDelete / ReadOnly; apply even to Owners; inherited</td></tr>
+    <tr><td><strong>Resource Guard</strong></td><td>In <strong>another subscription/tenant</strong>; requires a role there for critical backup operations (anti-ransomware, separation of duties)</td></tr>
+  </tbody>
+</table>
+<h2>5. Cost Management and organization</h2>
+<ul>
+  <li><strong>Tags</strong> + Cost Management → reports per department; Policy (Modify) guarantees they exist.</li>
+  <li><strong>Budgets</strong> with alerts; <strong>Azure Advisor</strong> recommendations (does not act).</li>
+  <li><strong>Management groups</strong> to structure EA / divisions; <strong>subscriptions</strong> as billing and quota boundary.</li>
+</ul>
+<h2>6. Decision tree</h2>
+<pre>What is asked?
+├─ Block a configuration ....................................... Policy Deny
+├─ Only detect ................................................. Policy Audit
+├─ Add/fix tags or properties, new and existing ................ Policy Modify + managed identity + Contributor
+├─ Deploy something missing with an ARM template ............... Policy DeployIfNotExists
+├─ Governance in an AKS cluster ................................ Policy add-on (Gatekeeper v3: Audit/Deny/Mutate)
+├─ Delegate role assignment excluding Owner .................... RBAC Administrator + ABAC conditions
+├─ Permissions for all subscriptions with minimum effort ....... RBAC at root MG (one per tenant)
+├─ Reuse a custom role across many subscriptions ............... Define at MG
+├─ Repeatable package RBAC + Policy + structure ................ Bicep + Deployment Stacks (legacy: Blueprints)
+├─ Prevent deleting an RG even for Owners ...................... Resource lock / Policy Deny delete
+├─ Subscription with no administrators after moving tenant ..... Global Admin + elevate access
+├─ Move a subscription to another tenant ....................... Owner on the subscription
+├─ Protect backups from compromised administrators ............. Resource Guard in another subscription
+└─ Group resources by department for reporting ................. Tags (+ Policy)</pre>
+<h2>7. Signals → answer</h2>
+<table>
+  <colgroup>
+    <col style='width:62.16%'>
+    <col style='width:37.84%'>
+  </colgroup>
+  <thead>
+    <tr><th>Wording</th><th>Answer</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"minimum number of role assignments" + management groups</td><td>Number of tenants</td></tr>
+    <tr><td>"minimum management groups / blueprint definitions"</td><td>Number of tenants</td></tr>
+    <tr><td>"minimum blueprint assignments"</td><td>Number of target subscriptions</td></tr>
+    <tr><td>"remediation tasks" + "tags"</td><td>Modify, managed identity, Contributor</td></tr>
+    <tr><td>"remediation tasks" + "ARM template"</td><td>DeployIfNotExists</td></tr>
+    <tr><td>"trigger on-demand compliance scan"</td><td>Azure CLI / PowerShell / REST</td></tr>
+    <tr><td>"change the directory of a subscription"</td><td>Owner (in both tenants; wipes RBAC &amp; MIs)</td></tr>
+    <tr><td>"delegate role assignment, exclude Owner / groups only"</td><td>Role Based Access Control Administrator + ABAC</td></tr>
+    <tr><td>"authorize blob access by attributes / avoid 4,000 RBAC limit"</td><td>Data-plane ABAC with blob index tags</td></tr>
+    <tr><td>"no accounts have permissions on the subscription"</td><td>Global Administrator (elevate access)</td></tr>
+    <tr><td>"create and manage the Recovery Services vault"</td><td>Contributor</td></tr>
+    <tr><td>"group resources by department" + "compliance reports"</td><td>Tags + Azure Policy</td></tr>
+    <tr><td>"ransomware" + "require a role in another subscription"</td><td>Resource Guard</td></tr>
+    <tr><td>"MSP manages other tenants"</td><td>Lighthouse</td></tr>
+  </tbody>
+</table>
+<h2>8. Mistakes to avoid</h2>
+<ol>
+  <li>Assigning Blueprints at the management group → <strong>assignments are per subscription</strong>; the <strong>definition</strong> goes at the MG.</li>
+  <li>Append for existing resources → does not remediate; Modify.</li>
+  <li>Service principal for remediation → managed identity.</li>
+  <li>User Access Administrator to write tags → Contributor.</li>
+  <li>Believing that an MG or a role crosses tenants.</li>
+
+  <li>Reorganizing resource groups to group by department → tags.</li>
+  <li>Looking for the "evaluate now" button in the portal → it does not exist.</li>
+</ol>
+</body></html>

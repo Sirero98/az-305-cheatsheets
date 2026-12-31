@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — 12 · Azure Migrate y estrategias de migración</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — 12 · Azure Migrate y estrategias de migración</h1>
+<h2>1. Las 5 R (estrategias)</h2>
+<table>
+  <colgroup>
+    <col style='width:17.99%'>
+    <col style='width:29.21%'>
+    <col style='width:25.32%'>
+    <col style='width:27.48%'>
+  </colgroup>
+  <thead>
+    <tr><th>Estrategia</th><th>Qué es</th><th>Destino típico</th><th>Señal</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Rehost</strong> (lift and shift)</td><td>Mover tal cual, sin cambios</td><td>VMs, AVS</td><td>"minimize changes", "quickly"</td></tr>
+    <tr><td><strong>Refactor</strong> (replatform)</td><td>Cambios mínimos para PaaS</td><td>App Service, MI, Container Apps</td><td>"minimize code changes, use PaaS"</td></tr>
+    <tr><td><strong>Rearchitect</strong></td><td>Rediseñar (microservicios, serverless)</td><td>AKS, Functions, Cosmos DB</td><td>"modernize", "cloud-native"</td></tr>
+    <tr><td><strong>Rebuild</strong></td><td>Reescribir desde cero</td><td>PaaS/serverless</td><td>"new application"</td></tr>
+    <tr><td><strong>Replace</strong></td><td>Sustituir por SaaS</td><td>Microsoft 365, Dynamics</td><td>"SaaS alternative"</td></tr>
+  </tbody>
+</table>
+<h2>2. Azure Migrate: componentes</h2>
+<table>
+  <colgroup>
+    <col style='width:20.43%'>
+    <col style='width:58.42%'>
+    <col style='width:21.15%'>
+  </colgroup>
+  <thead>
+    <tr><th>Componente</th><th>Qué hace</th><th>Detalle de examen</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Azure Migrate project (hub)</strong></td><td>Recurso en Azure que centraliza descubrimiento, evaluación y migración; integra herramientas de Microsoft y terceros</td><td>Se crea primero; no descubre nada por sí mismo</td></tr>
+    <tr><td><strong>Azure Migrate appliance</strong></td><td>VM (OVA para VMware, VHD para Hyper-V, instalador para físicos) desplegada <strong>on-prem</strong>; se conecta a vCenter / hosts Hyper-V / servidores por WinRM-SSH; descubre inventario, <strong>rendimiento</strong> y <strong>dependencias</strong> (sin agente)</td><td>"what should you configure for the cluster" → appliance</td></tr>
+    <tr><td><strong>Discovery</strong></td><td>Inventario de VMs, SQL Server, web apps (IIS, Tomcat), apps, roles</td><td>Continuo mientras el appliance esté activo</td></tr>
+    <tr><td><strong>Assessment</strong></td><td>Recomienda SKU de VM (as-is o <strong>performance-based</strong>), disco, coste mensual, readiness (ready / conditionally / not ready)</td><td>"identify resources required", "right-size" → performance-based</td></tr>
+    <tr><td><strong>Dependency analysis</strong></td><td>Agentless (vía appliance) o agent-based (Log Analytics + agentes); mapa de qué habla con qué</td><td>"group servers to migrate together", "waves"</td></tr>
+    <tr><td><strong>Business case</strong></td><td>TCO on-prem vs Azure</td><td>"justify migration"</td></tr>
+    <tr><td><strong>Migration and modernization (ex Server Migration)</strong></td><td>Replica y migra VMs VMware (agentless o agent-based), Hyper-V, físicos, otras nubes; <strong>test migration</strong> sin afectar producción</td><td>"test the migration before cutover"</td></tr>
+    <tr><td><strong>Azure Migrate: Database (DMS)</strong></td><td>Evaluación y migración de SQL Server</td><td>Ver sección 4</td></tr>
+    <tr><td><strong>Web app assessment / migration</strong></td><td>.NET y Java apps a <strong>App Service</strong> o AKS</td><td>"migrate IIS web apps to App Service"</td></tr>
+    <tr><td><strong>Data Box</strong></td><td>Migración offline de datos masivos</td><td>"TB with limited bandwidth"</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>Flujo: <strong>project → appliance → discovery → assessment (+dependencies) → replicate → test migration → migrate (cutover)</strong>.</li>
+  <li><strong>Azure VMware Solution (AVS):</strong> private cloud VMware <strong>dentro de Azure</strong> (hosts dedicados); para seguir usando vSphere/vCenter sin convertir. Herramienta de movimiento: <strong>HCX</strong>. Elige AVS solo si el enunciado pide mantener VMware.</li>
+  <li><strong>Azure Migrate vs ASR para migrar VMs:</strong> Migrate es la herramienta actual y recomendada (usa ASR por debajo para VMware agent-based / físicos); ASR directo es válido para DR y migraciones sencillas de VMs.</li>
+</ul>
+<h2>3. Migración de servidores: qué herramienta</h2>
+<table>
+  <colgroup>
+    <col style='width:30.79%'>
+    <col style='width:40.0%'>
+    <col style='width:29.21%'>
+  </colgroup>
+  <thead>
+    <tr><th>Origen</th><th>Herramienta</th><th>Modo</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>VMware vSphere</td><td>Azure Migrate (agentless, vía appliance)</td><td>Replicación de snapshots; sin agente en las VMs</td></tr>
+    <tr><td>VMware sin acceso a vCenter / físicos / AWS / GCP</td><td>Azure Migrate agent-based (Mobility agent + replication appliance)</td><td>Agente en cada servidor</td></tr>
+    <tr><td>Hyper-V</td><td>Azure Migrate (agentless, Hyper-V replication provider en hosts)</td><td>Sin agente en VMs</td></tr>
+    <tr><td>AWS EC2 / GCP</td><td>Azure Migrate agent-based (tratados como físicos)</td><td>Agente</td></tr>
+    <tr><td>VMware manteniendo VMware</td><td>AVS + HCX</td><td>vMotion / bulk migration</td></tr>
+    <tr><td>Solo DR o migración muy simple</td><td>Azure Site Recovery</td><td>Replicación continua</td></tr>
+  </tbody>
+</table>
+<h2>4. Migración de bases de datos</h2>
+<table>
+  <colgroup>
+    <col style='width:17.41%'>
+    <col style='width:50.94%'>
+    <col style='width:12.66%'>
+    <col style='width:18.99%'>
+  </colgroup>
+  <thead>
+    <tr><th>Origen → Destino</th><th>Herramienta</th><th>Downtime</th><th>Notas</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Evaluar SQL Server antes</td><td><strong>Azure Migrate (SQL assessment)</strong> o <strong>SQL Server enabled by Azure Arc</strong> [legacy: DMA, retirado jul 2025]</td><td>—</td><td>Compatibilidad, readiness, recomendación de SKU por rendimiento</td></tr>
+    <tr><td>SQL Server → Azure SQL Database</td><td><strong>Azure DMS</strong> (vCore/Portal) · <strong>Azure Arc SQL Migration</strong> · <strong>BACPAC</strong> (SSMS/sqlpackage) [legacy: ADS retirado feb 2026; DMS classic mar 2026]</td><td>BACPAC alto; DMS/Arc online bajo</td><td>Single DB no soporta cross-database</td></tr>
+    <tr><td>SQL Server → Managed Instance</td><td><strong>Managed Instance link</strong> (SQL 2016+ → MI, casi cero downtime) · <strong>Azure DMS</strong> (online vía <strong>Log Replay Service</strong> / offline) · <strong>Azure Arc SQL Migration</strong> [legacy: ADS, retirado feb 2026]</td><td>Casi cero (MI link) / mínimo (online)</td><td>50 BDs offline con mínimo esfuerzo → Azure DMS</td></tr>
+    <tr><td>SQL Server → SQL en VM</td><td><strong>Distributed AG</strong> (desde AG existente, cross-version, Windows→Linux) · Log shipping · Backup/restore · ASR (VM entera)</td><td>Distributed AG mínimo</td><td>Ver cheatsheet SQL VM</td></tr>
+    <tr><td>Oracle / MySQL / DB2 / SAP ASE / Access → SQL</td><td><strong>SQL Server Migration Assistant (SSMA)</strong></td><td>Alto</td><td>Convierte esquema y código</td></tr>
+    <tr><td>MySQL / PostgreSQL → Azure Database Flexible Server</td><td><strong>DMS</strong> (online con replicación) · dump/restore · <strong>read replica</strong> desde on-prem no aplica</td><td>Mínimo con DMS online</td><td></td></tr>
+    <tr><td>MongoDB → Cosmos DB for MongoDB</td><td>DMS · Cosmos DB migration tool · mongodump/mongorestore</td><td>Variable</td><td></td></tr>
+    <tr><td>Cassandra → Cosmos DB for Cassandra</td><td>Dual-write proxy · Spark</td><td></td><td></td></tr>
+    <tr><td>Datos masivos (TB) a Storage/ADLS</td><td>AzCopy · Data Factory · <strong>Data Box</strong> / <strong>Import-Export</strong></td><td></td><td>Ver cheatsheet 03</td></tr>
+    <tr><td>SSIS packages</td><td><strong>Azure-SSIS Integration Runtime</strong> en ADF; SSISDB en Azure SQL Database (coste) o MI (compatibilidad)</td><td></td><td>Sin cambios en paquetes</td></tr>
+    <tr><td>Acceso continuo on-prem ↔ Azure (no migración)</td><td><strong>Self-hosted Integration Runtime</strong> (ex Data Management Gateway)</td><td></td><td>ADF/Synapse con orígenes on-prem</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Palabra "minimize downtime"</strong> → descarta BACPAC, backup/restore, copiar VHDs; busca replicación continua (<strong>Managed Instance link</strong>, <strong>Azure DMS online / LRS</strong>, <strong>Azure Arc SQL Migration</strong>, Distributed AG, ASR).</li>
+  <li><strong>Palabra "offline"</strong> → DMS offline o backup/restore; el criterio pasa a ser esfuerzo y número de BDs.</li>
+</ul>
+<h2>5. Migración de aplicaciones</h2>
+<table>
+  <colgroup>
+    <col style='width:32.95%'>
+    <col style='width:27.34%'>
+    <col style='width:39.71%'>
+  </colgroup>
+  <thead>
+    <tr><th>Escenario</th><th>Destino</th><th>Herramienta / patrón</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Web app IIS .NET / Java sin acceso al SO requerido</td><td>App Service / AKS</td><td><strong>Azure Migrate (web app migration / App Containerization)</strong></td></tr>
+    <tr><td>App con componentes COM, dependencias de SO</td><td>VM / VMSS</td><td>Rehost</td></tr>
+    <tr><td>App con LDAP contra AD DS, sin VPN permitida</td><td>VM + <strong>Entra Domain Services</strong></td><td>Refactor de identidad</td></tr>
+    <tr><td>App on-prem con IWA/Kerberos para usuarios remotos</td><td>Sigue on-prem + <strong>Application Proxy (KCD)</strong></td><td>Sin migrar</td></tr>
+    <tr><td>Microservicios en contenedores</td><td>AKS / Container Apps</td><td>Rearchitect</td></tr>
+    <tr><td>Functions Consumption con trigger de cola → AKS</td><td>AKS + <strong>KEDA + HPA</strong></td><td>Replatform</td></tr>
+    <tr><td>Apps Java Spring</td><td><strong>Azure Container Apps</strong> (componentes Spring gestionados) / <strong>AKS</strong></td><td>Refactor / Replatform [Azure Spring Apps se retira mar 2028]</td></tr>
+    <tr><td>Session state en memoria → escalable</td><td>App Service + <strong>Azure Managed Redis</strong> (Cache for Redis)</td><td>Refactor</td></tr>
+  </tbody>
+</table>
+<h2>6. Migración de archivos y File Servers</h2>
+<table>
+  <colgroup>
+    <col style='width:36.69%'>
+    <col style='width:63.31%'>
+  </colgroup>
+  <thead>
+    <tr><th>Escenario</th><th>Solución</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Migración gestionada de shares SMB y NFS (NAS / Linux / Windows) a Azure Files o Blob</td><td><strong>Azure Storage Mover</strong> (orquestado desde la nube, cutover incremental por deltas, conserva metadatos/ACLs)</td></tr>
+    <tr><td>File server Windows on-prem, mantener acceso híbrido local + nube</td><td><strong>Azure File Sync</strong> (cloud tiering, sincronización multi-sede)</td></tr>
+    <tr><td>Cutover de file server Windows a VM Windows / Azure Files</td><td><strong>Storage Migration Service</strong> (Windows Admin Center) · Robocopy / AzCopy</td></tr>
+    <tr><td>NAS empresarial POSIX / NFS+SMB, SAP, HPC (lift-and-shift sub-ms)</td><td><strong>Azure NetApp Files (ANF)</strong></td></tr>
+    <tr><td>Datos masivos, poco ancho de banda</td><td><strong>Data Box</strong> (Microsoft envía) / <strong>Import-Export</strong> (tus discos)</td></tr>
+    <tr><td>Transferencia continua desde on-prem</td><td>Data Box Gateway</td></tr>
+    <tr><td>Archivos raramente accedidos, coste mínimo</td><td>Blob <strong>Archive</strong> (24 h de rehidratación aceptable)</td></tr>
+  </tbody>
+</table>
+<h2>7. Árbol de decisión</h2>
+<pre>¿Qué migro?
+├─ VMs VMware / Hyper-V / físicas ........ Azure Migrate (appliance → assessment → migrate); AVS si siguen en VMware
+├─ Solo evaluar SQL Server ............... Azure Migrate (SQL assessment) / SQL enabled by Azure Arc [legacy: DMA]
+├─ SQL → Single DB ....................... BACPAC (downtime OK) / Azure DMS o Arc SQL Migration online (min downtime)
+├─ SQL → Managed Instance ................ Managed Instance link (SQL 2016+, casi cero downtime) / Azure DMS (LRS u offline)
+├─ SQL → SQL en VM desde un AG ........... Distributed AG
+├─ Oracle/MySQL/DB2 → SQL ................ SSMA
+├─ MySQL/PostgreSQL → Flexible Server .... Azure DMS online
+├─ SSIS ................................. Azure-SSIS IR + SSISDB en Azure SQL DB
+├─ Web app IIS / Java ................... App Service / AKS (Azure Migrate web app / App Containerization)
+├─ Shares NAS SMB/NFS → Files/Blob ....... Azure Storage Mover (ANF para POSIX/SAP/HPC sub-ms; File Sync para caché híbrida)
+├─ Archivos, TB, poco ancho de banda ..... Data Box / Import-Export
+└─ Acceso continuo, no migración ......... Self-hosted IR / On-premises Data Gateway</pre>
+<h2>8. Señales → respuesta</h2>
+<table>
+  <colgroup>
+    <col style='width:55.25%'>
+    <col style='width:44.75%'>
+  </colgroup>
+  <thead>
+    <tr><th>Enunciado</th><th>Respuesta</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"VMware cluster, identify resources required, minimize effort"</td><td>Azure Migrate appliance (project como hub)</td></tr>
+    <tr><td>"keep using vSphere / VMware tools"</td><td>Azure VMware Solution</td></tr>
+    <tr><td>"group servers by dependencies"</td><td>Dependency analysis</td></tr>
+    <tr><td>"right-size based on actual usage"</td><td>Performance-based assessment</td></tr>
+    <tr><td>"test before cutover"</td><td>Test migration</td></tr>
+    <tr><td>"50 databases, MI, offline, min effort"</td><td>Azure Database Migration Service</td></tr>
+    <tr><td>"SQL Server → MI, minimize downtime"</td><td>Managed Instance link (SQL 2016+) · Azure DMS online / LRS (SQL 2008+)</td></tr>
+    <tr><td>"existing AG → SQL 2019 on Linux VM, minimize downtime"</td><td>Distributed availability group</td></tr>
+    <tr><td>"Oracle to Azure SQL"</td><td>SSMA</td></tr>
+    <tr><td>"SSIS packages, no hybrid connectivity, min cost"</td><td>Azure-SSIS IR + SSISDB en Azure SQL Database</td></tr>
+    <tr><td>"5 TB rarely accessed files"</td><td>Blob Archive</td></tr>
+    <tr><td>"10 TB, limited bandwidth"</td><td>Data Box</td></tr>
+    <tr><td>"file server with local cache"</td><td>Azure File Sync</td></tr>
+    <tr><td>"NFS/SMB NAS shares → Azure Files/Blob, preserve metadata/ACLs, min downtime"</td><td>Azure Storage Mover</td></tr>
+    <tr><td>"POSIX NFS/SMB enterprise NAS, sub-ms latency, SAP/HPC"</td><td>Azure NetApp Files</td></tr>
+  </tbody>
+</table>
+<h2>9. Errores a evitar</h2>
+<ol>
+  <li>El proyecto Azure Migrate por sí solo como "la herramienta que migra bases de datos" → es el hub; <strong>Managed Instance link</strong>, <strong>Azure DMS</strong> o <strong>Arc SQL Migration</strong> migran (ADS retirado feb 2026; DMS classic mar 2026).</li>
+  <li>Usar <strong>DMA</strong> (retirado jul 2025) para migrar a MI → evalúa con <strong>Azure Migrate / Arc SQL assessment</strong> y migra con <strong>MI link / Azure DMS</strong>.</li>
+  <li>SSMA para SQL Server → SQL → SSMA es para <strong>otros motores</strong>.</li>
+  <li>AVS cuando piden VMs nativas de Azure.</li>
+  <li>BACPAC con "minimize downtime".</li>
+  <li>Copiar VHDs cuando existe ASR / Azure Migrate.</li>
+</ol>
+</body></html>

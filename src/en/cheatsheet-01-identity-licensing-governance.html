@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — 01 · Identity: Microsoft Entra ID licensing and governance</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — 01 · Identity: Microsoft Entra ID licensing and governance</h1>
+<h2>1. Licensing: what each tier unlocks</h2>
+<table>
+  <colgroup>
+    <col style='width:62.01%'>
+    <col style='width:6.19%'>
+    <col style='width:4.46%'>
+    <col style='width:4.46%'>
+    <col style='width:22.88%'>
+  </colgroup>
+  <thead>
+    <tr><th>Feature</th><th>Free</th><th>P1</th><th>P2</th><th>Governance (add-on)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Users, groups, basic SSO, Entra Connect</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+    <tr><td><strong>Smart Lockout</strong> (brute force / password spray; custom threshold/duration = P1)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+    <tr><td>Self-service password <strong>change</strong> (cloud user knows current password)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+    <tr><td><strong>Security Defaults</strong> (global MFA, legacy auth blocked, all-or-nothing)</td><td>✓</td><td>—</td><td>—</td><td>—</td></tr>
+    <tr><td><strong>SSPR — password reset</strong> (cloud-only &amp; hybrid <strong>writeback</strong> to AD DS)</td><td>✗</td><td>✓</td><td>✓</td><td>✓</td></tr>
+    <tr><td><strong>Conditional Access</strong> (conditions you define yourself)</td><td>✗</td><td>✓</td><td>✓</td><td>✓</td></tr>
+    <tr><td>Dynamic groups, hybrid join, on-prem Password Protection</td><td>✗</td><td>✓</td><td>✓</td><td>✓</td></tr>
+    <tr><td><strong>Identity Protection</strong> (user risk / sign-in risk, risk-based CA)</td><td>✗</td><td>✗</td><td>✓</td><td>✓</td></tr>
+    <tr><td><strong>PIM</strong> (eligible roles, JIT, approval, auditing)</td><td>✗</td><td>✗</td><td>✓</td><td>✓</td></tr>
+    <tr><td><strong>Access Reviews</strong> (groups, apps, roles, guests)</td><td>✗</td><td>✗</td><td>✓</td><td>✓ (extended)</td></tr>
+    <tr><td><strong>Entitlement Management</strong> (access packages)</td><td>✗</td><td>✗</td><td>✓</td><td>✓ (custom extensions / Logic Apps)</td></tr>
+    <tr><td><strong>Lifecycle Workflows</strong> (onboarding / offboarding)</td><td>✗</td><td>✗</td><td>✗</td><td>✓</td></tr>
+  </tbody>
+</table>
+<p><strong>Rule:</strong> "risk-based" → P2 · "just-in-time / eligible" → P2 · "access package" → P2 (Governance for custom Logic Apps extensions) · "automatic onboarding/offboarding" → Governance · "Free edition / minimize licensing" → Smart Lockout (defaults), Security Defaults · Service principals / apps with CA or risk detection → <strong>Entra Workload ID Premium</strong>.</p>
+<h2>2. Identity Protection vs Identity Governance</h2>
+<table>
+  <colgroup>
+    <col style='width:10.07%'>
+    <col style='width:56.69%'>
+    <col style='width:33.24%'>
+  </colgroup>
+  <thead>
+    <tr><th></th><th>Identity Protection</th><th>Identity Governance</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Question</td><td>Is this identity at risk right now?</td><td>Should this access exist?</td></tr>
+    <tr><td>Nature</td><td>Detection (ML) + response via CA</td><td>Lifecycle and recertification</td></tr>
+    <tr><td>Signals</td><td>user risk (leaked credentials), sign-in risk (impossible travel, anonymous IP/malware)</td><td>membership, roles, packages, joiners and leavers</td></tr>
+    <tr><td>Typical action</td><td>require MFA, block, force reset</td><td>activate temporarily, revoke, expire, deprovision</td></tr>
+    <tr><td>Frequency</td><td>continuous, every sign-in</td><td>periodic / on demand</td></tr>
+    <tr><td>License</td><td>P2</td><td>P2 (basic) / Governance (full)</td></tr>
+  </tbody>
+</table>
+<h2>3. The four pieces of Governance</h2>
+<table>
+  <colgroup>
+    <col style='width:12.95%'>
+    <col style='width:24.17%'>
+    <col style='width:23.74%'>
+    <col style='width:39.14%'>
+  </colgroup>
+  <thead>
+    <tr><th>Piece</th><th>What it does</th><th>Verb in the wording</th><th>Exam details</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>PIM</strong></td><td>JIT activation of roles (Entra ID, Azure RBAC, groups)</td><td>"temporary", "just-in-time", "eligible", "no standing access", "justification"</td><td>Includes <strong>alerts</strong> (roles outside PIM, too many admins), <strong>audit history</strong> of activations and <strong>access reviews of roles</strong>. Recommended with MFA + approval</td></tr>
+    <tr><td><strong>Access Reviews</strong></td><td>Periodic recertification; whoever does not confirm loses access</td><td>"review periodically", "self-attestation", "remove if no response", "guests"</td><td>Reviewers: self, manager, designated. Configurable recurrence. Action on no response: remove</td></tr>
+    <tr><td><strong>Entitlement Management</strong></td><td>Access packages (groups + apps + sites) with request, approval and <strong>expiration</strong></td><td>"access package", "request access", "partner / external collaboration", "expire"</td><td>Catalogs, policies per audience (internal / external), connected organizations</td></tr>
+    <tr><td><strong>Lifecycle Workflows</strong></td><td>Automates joiner / mover / leaver</td><td>"onboarding", "offboarding", "when a user leaves"</td><td>Triggers based on HR attributes (hire / leave date)</td></tr>
+  </tbody>
+</table>
+<p><strong>Access Reviews is part of Governance and embedded in PIM (roles) and Entitlement (packages).</strong> If the options only offer PIM for "review administrative roles + alerts + history" → PIM. If they offer Access Reviews for "groups / guests" → Access Reviews.</p>
+<h2>4. Conditional Access: anatomy of a policy</h2>
+<table>
+  <colgroup>
+    <col style='width:17.12%'>
+    <col style='width:28.49%'>
+    <col style='width:54.39%'>
+  </colgroup>
+  <thead>
+    <tr><th>Block</th><th>What it contains</th><th>Examples</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Assignments / Conditions</strong></td><td>who, which app, from where, which device, which risk</td><td>users who manage production, app "Microsoft Azure Management", location, platform, sign-in risk</td></tr>
+    <tr><td><strong>Grant</strong></td><td>what is required to <strong>grant</strong> access</td><td>Require MFA · Require authentication strength (phishing-resistant: FIDO2/Passkey/WHfB/CBA) · Require compliant / hybrid joined device · Require app protection policy (replaces retired "approved app") (AND / OR)</td></tr>
+    <tr><td><strong>Session</strong></td><td>what happens <strong>after</strong> granting</td><td>Sign-in frequency (e.g. 14 days) · Persistent browser session · App enforced restrictions · Token protection</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>"Require MFA / compliant / hybrid joined" → <strong>Grant</strong>.</li>
+  <li>"Reduce MFA frequency following best practices" → <strong>Sign-in frequency (Session)</strong>, not the legacy "Remember MFA".</li>
+  <li>"Register MFA methods" → <strong>Authentication methods policy</strong>, not CA.</li>
+  <li><strong>Security Defaults</strong> and custom CA are <strong>mutually exclusive</strong>.</li>
+</ul>
+<h2>5. Hybrid identity</h2>
+<table>
+  <colgroup>
+    <col style='width:33.67%'>
+    <col style='width:35.4%'>
+    <col style='width:14.53%'>
+    <col style='width:16.4%'>
+  </colgroup>
+  <thead>
+    <tr><th></th><th>PHS</th><th>PTA</th><th>ADFS</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Where the password is validated</td><td>Cloud (synced hash)</td><td>On-prem (agents)</td><td>On-prem (federation)</td></tr>
+    <tr><td>Survives on-prem network outage</td><td><strong>Yes</strong></td><td>No</td><td>No</td></tr>
+    <tr><td>Requirement "password hashes only on-prem"</td><td>✗</td><td>✓</td><td>✓</td></tr>
+    <tr><td>Enables Identity Protection leaked credentials</td><td>✓</td><td>Only if PHS as well</td><td>No</td></tr>
+    <tr><td>Recommendation</td><td>PHS (+ Seamless SSO). PTA with PHS as backup</td><td></td><td></td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Entra Cloud Sync</strong> → lightweight cloud-managed provisioning agent with active HA; supports <strong>disconnected AD forests (M&amp;A)</strong> alongside Entra Connect (use <strong>Entra Connect Sync</strong> when Hybrid Join, device writeback or LDAP sync is needed).</li>
+  <li><strong>Temporary Access Pass (TAP)</strong> → time-limited passcode configured in Authentication methods policy to bootstrap passwordless registration (FIDO2 / Authenticator) or recover access.</li>
+  <li><strong>Entra Connect Health</strong> → alerts on synchronization failures.</li>
+  <li><strong>"License agreement failed"</strong> when assigning a license → missing <strong>Usage Location</strong> (not synced from AD DS).</li>
+  <li><strong>Custom domain:</strong> must be public and verifiable with <strong>TXT</strong>; .local never works.</li>
+  <li><strong>Non-routable UPN suffixes</strong> → add a public UPN suffix before syncing.</li>
+  <li><strong>Entra Domain Services</strong> → LDAP / Kerberos / NTLM <strong>inside Azure</strong> without VPN to on-prem, fed from Entra ID.</li>
+  <li><strong>Application Proxy + KCD</strong> → publish an on-prem app with IWA/Kerberos, SSO, no VPN.</li>
+  <li><strong>Lighthouse</strong> → manage resources in <strong>other tenants</strong> without guest accounts. <strong>B2B</strong> → invite <strong>users</strong> as guests.</li>
+  <li><strong>Workday provisioning:</strong> 1 app can cover employees and contractors with conditional mapping ( IIF ); 1 provisioning agent per target domain (minimum).</li>
+</ul>
+<h2>6. Decision tree</h2>
+<pre>What does the wording ask for?
+├─ Detect risk / leaked credentials / impossible travel ............ Identity Protection (P2)
+├─ Require MFA or device at sign-in ................................ Conditional Access · Grant (P1)
+├─ How often to repeat MFA ......................................... CA · Session · Sign-in frequency
+├─ Which MFA methods can be registered ............................. Authentication methods policy
+├─ Temporary role with justification / approval .................... PIM (P2)
+├─ Periodically review groups / guests / apps ...................... Access Reviews (P2)
+├─ Review administrative roles + alerts + history .................. PIM (P2)
+├─ Package of resources that is requested and expires .............. Entitlement Management (P2; Governance for custom extensions)
+├─ Automatic joiners and leavers ................................... Lifecycle Workflows (Governance)
+├─ Brute force without a license ................................... Smart Lockout (Free)
+└─ MFA for everyone without granularity and without a license ...... Security Defaults (Free)</pre>
+<h2>7. Signals → answer</h2>
+<table>
+  <colgroup>
+    <col style='width:57.84%'>
+    <col style='width:42.16%'>
+  </colgroup>
+  <thead>
+    <tr><th>Wording</th><th>Answer</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"risk-based", "leaked credentials", "atypical travel"</td><td>Identity Protection</td></tr>
+    <tr><td>"Just-In-Time", "eligible", "standing permissions"</td><td>PIM</td></tr>
+    <tr><td>"every three months", "self-attest", "removed if no response"</td><td>Access Reviews</td></tr>
+    <tr><td>"inactive admins list" (listing only)</td><td>Sign-in logs / Entra Workbooks</td></tr>
+    <tr><td>"access package", "request access", "expire after"</td><td>Entitlement Management (P2)</td></tr>
+    <tr><td>"phishing-resistant MFA", "FIDO2 / Passkey", "no SMS"</td><td>CA Grant · Authentication strength (P1)</td></tr>
+    <tr><td>"hybrid joined device AND MFA"</td><td>Grant control in the existing policy</td></tr>
+    <tr><td>"reduce MFA prompts, 14 days, best practice"</td><td>Sign-in frequency</td></tr>
+    <tr><td>"Free tenant", "minimize licensing", "password spray"</td><td>Smart Lockout</td></tr>
+    <tr><td>"custom domain", ".local"</td><td>Public domain with TXT; .local is a distractor</td></tr>
+    <tr><td>"LDAP", "no VPN allowed"</td><td>Entra Domain Services</td></tr>
+    <tr><td>"MSP manages multiple tenants"</td><td>Lighthouse</td></tr>
+  </tbody>
+</table>
+<h2>8. Mistakes to avoid</h2>
+<ol>
+  <li>Confusing P1 with P2: PIM, Identity Protection, Access Reviews and Entitlement Management are <strong>P2</strong>.</li>
+  <li>Choosing Identity Protection for "require MFA for everyone always" → that is CA Grant.</li>
+  <li>Choosing PIM for "periodic review of a group" when Access Reviews is among the options.</li>
+  <li>Choosing Session control to require MFA → Session governs after access is granted.</li>
+  <li>Choosing .local as a custom domain.</li>
+  <li>Choosing B2B when the wording forbids guest accounts.</li>
+</ol>
+</body></html>

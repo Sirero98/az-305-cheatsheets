@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — 14 · Seguridad: Defender, Sentinel, Key Vault, Entra External ID y cifrado</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — 14 · Seguridad: Defender, Sentinel, Key Vault, Entra External ID y cifrado</h1>
+<h2>1. Microsoft Defender for Cloud</h2>
+<table>
+  <colgroup>
+    <col style='width:31.65%'>
+    <col style='width:46.19%'>
+    <col style='width:22.16%'>
+  </colgroup>
+  <thead>
+    <tr><th>Elemento</th><th>Qué es</th><th>Señal</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>CSPM (Foundational, gratis)</strong></td><td>Secure Score, recomendaciones, inventario, cumplimiento básico</td><td>"improve security posture", "secure score"</td></tr>
+    <tr><td><strong>Defender CSPM (de pago)</strong></td><td>Attack path analysis, cloud security explorer, governance rules</td><td>"attack paths"</td></tr>
+    <tr><td><strong>Defender for Servers — Plan 1</strong></td><td>Integración MDE EDR + evaluación básica de vulnerabilidades en VMs Azure / Arc (sin JIT, sin FIM, sin ingesta gratis)</td><td>"EDR on VMs, minimize Defender cost"</td></tr>
+    <tr><td><strong>Defender for Servers — Plan 2</strong></td><td>Plan 1 + <strong>JIT VM access</strong>, File Integrity Monitoring (FIM), escaneo sin agente, Adaptive App Controls y <strong>500 MB/día/VM gratis en Log Analytics</strong></td><td>"temporary RDP/SSH (JIT)", "FIM", "agentless VM scan"</td></tr>
+    <tr><td><strong>Defender for SQL</strong></td><td>Vulnerability assessment + Advanced Threat Protection (inyección, anomalías)</td><td>"detect SQL injection"</td></tr>
+    <tr><td><strong>Defender for Storage</strong></td><td>Malware scanning, actividad sospechosa</td><td>"scan uploaded blobs for malware"</td></tr>
+    <tr><td><strong>Defender for Containers</strong></td><td>AKS runtime, escaneo de imágenes en ACR</td><td>"scan container images"</td></tr>
+    <tr><td><strong>Defender for Key Vault / App Service / DNS / Resource Manager</strong></td><td>Detección de amenazas por servicio</td><td></td></tr>
+    <tr><td><strong>Regulatory compliance</strong></td><td>Dashboard por estándar (ISO 27001, PCI DSS, NIST, CIS…); basado en Azure Policy initiatives</td><td>"assess compliance against PCI DSS"</td></tr>
+    <tr><td><strong>Workflow automation</strong></td><td>Logic App ante alerta/recomendación</td><td>"automatic response"</td></tr>
+    <tr><td><strong>Continuous export</strong></td><td>Alertas/recomendaciones a Log Analytics / Event Hubs (SIEM)</td><td>"send alerts to third-party SIEM" → Event Hubs</td></tr>
+    <tr><td><strong>Azure Arc</strong></td><td>Extiende Defender a servidores on-prem / otras nubes</td><td>"hybrid servers"</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>Defender <strong>no</strong> es un almacén de secretos ni un firewall: detecta y recomienda.</li>
+  <li><strong>JIT VM access</strong> ≠ PIM: JIT abre <strong>puertos</strong> temporalmente; PIM activa <strong>roles</strong>.</li>
+</ul>
+<h2>2. Microsoft Sentinel</h2>
+<table>
+  <colgroup>
+    <col style='width:15.83%'>
+    <col style='width:84.17%'>
+  </colgroup>
+  <thead>
+    <tr><th>Elemento</th><th>Qué es</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Qué es</strong></td><td><strong>SIEM + SOAR</strong> nativo, sobre un Log Analytics workspace</td></tr>
+    <tr><td><strong>Data connectors</strong></td><td>Entra ID, Microsoft 365, Defender, Azure Activity, firewalls, AWS, Syslog/CEF</td></tr>
+    <tr><td><strong>Analytics rules</strong></td><td>Detecciones (KQL programadas, ML, fusion) → incidentes</td></tr>
+    <tr><td><strong>Workbooks</strong></td><td>Visualización</td></tr>
+    <tr><td><strong>Hunting</strong></td><td>Búsqueda proactiva con KQL</td></tr>
+    <tr><td><strong>Playbooks</strong></td><td>Automatización de respuesta con <strong>Logic Apps</strong> (SOAR)</td></tr>
+    <tr><td><strong>UEBA</strong></td><td>Análisis de comportamiento de usuarios y entidades</td></tr>
+    <tr><td>Señal</td><td>"SIEM", "correlate security events across sources", "automate incident response", "security orchestration"</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>Sentinel vs Defender: <strong>Defender</strong> = postura y protección de cargas de trabajo; <strong>Sentinel</strong> = correlación, investigación y respuesta a escala organizacional. Se complementan (Defender es un conector de Sentinel).</li>
+  <li>Sentinel vs Log Analytics: Sentinel <strong>añade</strong> detección, incidentes y automatización sobre el workspace.</li>
+</ul>
+<h2>3. Key Vault avanzado</h2>
+<table>
+  <colgroup>
+    <col style='width:21.73%'>
+    <col style='width:78.27%'>
+  </colgroup>
+  <thead>
+    <tr><th>Función</th><th>Detalle</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Soft delete</strong></td><td>Obligatorio (activado); retención 7-90 días; recuperar vault/objetos borrados</td></tr>
+    <tr><td><strong>Purge protection</strong></td><td>Impide borrado definitivo durante la retención, <strong>incluso a administradores</strong>; irreversible una vez activado; requerido para CMK de Storage/SQL/Disk Encryption</td></tr>
+    <tr><td><strong>RBAC vs access policies</strong></td><td>RBAC recomendado (Key Vault Administrator / Secrets User / Crypto User…); access policies legacy</td></tr>
+    <tr><td><strong>Redes</strong></td><td>Firewall, service endpoints, <strong>Private Endpoint</strong>; "Allow trusted Microsoft services"</td></tr>
+    <tr><td><strong>SKU</strong></td><td>Standard (software, FIPS 140-2 L1) · <strong>Premium</strong> (HSM multi-tenant, <strong>FIPS 140-3 L3</strong> [examen legacy: 140-2 L2]) · <strong>Managed HSM</strong> (CMK PaaS single-tenant, dominio de seguridad propio, <strong>FIPS 140-3 L3</strong>) · <strong>Azure Cloud HSM</strong> (single-tenant PKCS#11/CNG/JCE; sustituye a Dedicated HSM, retirada jul 2028)</td></tr>
+    <tr><td><strong>Rotación</strong></td><td>Rotación automática de keys por política; certificados auto-renovables con CA integrada (DigiCert, GlobalSign)</td></tr>
+    <tr><td><strong>Logging</strong></td><td>Diagnostic settings → Log Analytics para auditar uso de claves</td></tr>
+    <tr><td><strong>BYOK / HYOK</strong></td><td>Importar claves propias (BYOK); HYOK = clave nunca en la nube (solo Managed HSM / escenarios AIP)</td></tr>
+    <tr><td><strong>Replicación</strong></td><td>Replicación automática entre regiones <strong>solo en regiones emparejadas</strong> (solo lectura en failover; sin par = solo resiliencia zonal). <strong>Managed HSM</strong> soporta replicación multi-región activo-activo</td></tr>
+    <tr><td><strong>Referencias desde App Service / Functions</strong></td><td>@Microsoft.KeyVault(SecretUri=...) en app settings con managed identity</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>"audit key use + you manage keys + always encrypted at rest" (discos de VM) → <strong>Encryption at host + SSE con CMK</strong> en Key Vault (recomendado; respuesta legacy: <strong>Azure Disk Encryption</strong>, se retira sep 2028).</li>
+  <li>"FIPS 140-3 Level 3" → <strong>Premium</strong> (multi-tenant) o <strong>Managed HSM</strong> (single-tenant PaaS; en preguntas legacy 140-2 L2 → Premium, L3 → Managed HSM); PKCS#11/CNG/JCE directo → <strong>Azure Cloud HSM</strong>.</li>
+</ul>
+<h2>4. Microsoft Entra External ID (sustituye a Azure AD B2C)</h2>
+<table>
+  <colgroup>
+    <col style='width:10.07%'>
+    <col style='width:89.93%'>
+  </colgroup>
+  <thead>
+    <tr><th>Concepto</th><th>Detalle</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>External ID (tenant externo)</strong></td><td>Plataforma CIAM actual (tenant separado para <strong>clientes/consumidores</strong>): registro, login social (Google, Facebook), federación <strong>OIDC/SAML</strong>, custom auth extensions</td></tr>
+    <tr><td><strong>Azure AD B2C (legacy)</strong></td><td><strong>Fin de venta para nuevos clientes el 1 may 2025</strong>; sigue apareciendo en opciones legacy del examen (user flows, custom policies IEF; <em>nunca</em> se llamó "Entra B2C")</td></tr>
+    <tr><td><strong>Entra B2B</strong></td><td>Invitar <strong>partners</strong> como guests al tenant corporativo; colaboración con Microsoft 365 / apps internas</td></tr>
+    <tr><td><strong>JWT de consumidor</strong></td><td>Entra External ID (o legacy Azure AD B2C) emite JWT; las APIs los validan vía APIM <strong>validate-jwt</strong> contra el endpoint OpenID metadata</td></tr>
+    <tr><td>Señal</td><td>"customers", "social login", "third-party OIDC IdP", "consumer-facing app" → <strong>Entra External ID (tenant externo)</strong> (opción legacy: Azure AD B2C); "partner employees access our SharePoint" → <strong>Entra B2B</strong>; "no guest accounts" → APIM con validación de JWT del IdP externo</td></tr>
+  </tbody>
+</table>
+<h2>5. Cifrado y protección de datos: mapa completo</h2>
+<table>
+  <colgroup>
+    <col style='width:17.7%'>
+    <col style='width:55.54%'>
+    <col style='width:26.76%'>
+  </colgroup>
+  <thead>
+    <tr><th>Estado / necesidad</th><th>Tecnología</th><th>Detalle</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Reposo, Storage</td><td>SSE (PMK / <strong>CMK</strong> en Key Vault)</td><td>Siempre activo; cifrado de infraestructura (infrastructure encryption) para doble capa</td></tr>
+    <tr><td>Reposo, discos de VM</td><td><strong>Encryption at host + SSE con CMK</strong> (recomendado; cifra discos temp/caché/OS/datos) · Confidential disk · legacy <strong>Azure Disk Encryption (ADE)</strong> (BitLocker/DM-Crypt + Key Vault; se retira sep 2028)</td><td>Host + SSE CMK = actual; ADE = legacy</td></tr>
+    <tr><td>Reposo, SQL</td><td><strong>TDE</strong> (service-managed o CMK); Policy DINE para forzar</td><td>Archivos y backups</td></tr>
+    <tr><td>Columnas sensibles ocultas a DBAs</td><td><strong>Always Encrypted</strong> (deterministic permite igualdad/join; randomized no)</td><td>"group and join on encrypted columns" → deterministic</td></tr>
+    <tr><td>Enmascarar por rol</td><td><strong>Dynamic Data Masking</strong></td><td>No cifra</td></tr>
+    <tr><td>Tránsito</td><td>TLS 1.2+, HTTPS only, IPsec, MACsec</td><td>"secure transfer required"</td></tr>
+    <tr><td>En uso</td><td><strong>Confidential Computing</strong> (<strong>Confidential VMs</strong> SEV-SNP/TDX, enclaves SGX, <strong>Confidential Containers en ACI/AKS</strong> + <strong>Microsoft Azure Attestation [MAA]</strong>)</td><td>"code being processed", "protect from cloud operator", "attestation"</td></tr>
+    <tr><td>Claves de aplicación</td><td>Key Vault secrets + managed identity</td><td>Nunca en código</td></tr>
+    <tr><td>Certificados TLS</td><td>Key Vault certificates + App Service / App Gateway integración</td><td>Auto-renovación</td></tr>
+    <tr><td>Datos en Microsoft 365 / archivos</td><td>Microsoft Purview Information Protection (sensitivity labels, DLP)</td><td>Fuera de AZ-305 salvo mención</td></tr>
+    <tr><td>Inmutabilidad regulatoria</td><td>Immutable Storage (time-based Locked / legal hold)</td><td>WORM</td></tr>
+    <tr><td>Backups anti-ransomware</td><td>Soft delete + Resource Guard (MUA)</td><td></td></tr>
+  </tbody>
+</table>
+<h2>6. Cumplimiento y gobernanza de seguridad</h2>
+<table>
+  <colgroup>
+    <col style='width:39.42%'>
+    <col style='width:60.58%'>
+  </colgroup>
+  <thead>
+    <tr><th>Necesidad</th><th>Solución</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Evaluar contra un estándar (ISO, PCI, NIST, CIS)</td><td>Defender for Cloud <strong>Regulatory compliance</strong> (initiatives de Policy)</td></tr>
+    <tr><td>Forzar configuraciones seguras</td><td>Azure Policy (Deny/DINE): HTTPS only, TLS mínimo, sin IP pública, cifrado</td></tr>
+    <tr><td>Trust Center / auditorías de Microsoft</td><td><strong>Service Trust Portal</strong> (SOC, ISO reports)</td></tr>
+    <tr><td>Residencia de datos</td><td>Elegir región/geo; Policy "allowed locations"</td></tr>
+    <tr><td>Separación de funciones</td><td>RBAC + PIM + Resource Guard + Purge protection</td></tr>
+    <tr><td>Auditoría de quién hizo qué</td><td>Activity Log (control plane) + diagnostic logs (data plane) + Entra audit logs</td></tr>
+    <tr><td>Retención larga de logs de seguridad (7 años)</td><td>Log Analytics archive / export a Storage inmutable</td></tr>
+    <tr><td>Secretos en pipelines</td><td>Key Vault + service connections con workload identity federation</td></tr>
+  </tbody>
+</table>
+<h2>7. Árbol de decisión</h2>
+<pre>¿Qué pide?
+├─ Postura, secure score, recomendaciones, JIT ........... Defender for Cloud
+├─ Amenazas en VMs / SQL / Storage / contenedores ......... Defender for &lt;servicio&gt;
+├─ SIEM, correlación multi-fuente, respuesta automatizada . Sentinel (+ playbooks Logic Apps)
+├─ Cumplimiento contra un estándar ....................... Defender Regulatory compliance
+├─ Secretos / claves / certificados ...................... Key Vault (Premium = HSM multi-tenant; Managed HSM = single-tenant)
+├─ Que nadie pueda borrar el vault ni las claves .......... Purge protection + soft delete
+├─ Identidad de clientes / social / IdP externo ........... Entra External ID (tenant externo) [legacy: Azure AD B2C]
+├─ Partners con cuenta en mi tenant ....................... Entra B2B
+├─ Cifrado de disco con mis claves y auditoría ............ Encryption at host + SSE con CMK (legacy: ADE)
+├─ Datos en uso ........................................... Confidential Computing
+└─ Columna que ni el DBA pueda ver ........................ Always Encrypted</pre>
+<h2>8. Señales → respuesta</h2>
+<table>
+  <colgroup>
+    <col style='width:52.95%'>
+    <col style='width:47.05%'>
+  </colgroup>
+  <thead>
+    <tr><th>Enunciado</th><th>Respuesta</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"temporary access to management ports"</td><td>Acceso JIT a VMs (Defender for Servers Plan 2)</td></tr>
+    <tr><td>"detect SQL injection attempts"</td><td>Defender for SQL</td></tr>
+    <tr><td>"correlate security events from Azure, M365 and on-prem firewalls"</td><td>Microsoft Sentinel</td></tr>
+    <tr><td>"automated response to incidents"</td><td>Playbooks de Sentinel (Logic Apps)</td></tr>
+    <tr><td>"assess against PCI DSS"</td><td>Cumplimiento normativo (Regulatory compliance)</td></tr>
+    <tr><td>"prevent permanent deletion of keys even by admins"</td><td>Protección contra purga (Purge protection)</td></tr>
+    <tr><td>"FIPS 140-3 L3 (legacy: 140-2 L2 / L3)"</td><td>Key Vault Premium (multi-tenant) / Managed HSM (single-tenant)</td></tr>
+    <tr><td>"customers sign in with Google"</td><td>Entra External ID (tenant externo) [legacy: Azure AD B2C]</td></tr>
+    <tr><td>"join tables on encrypted columns"</td><td>Always Encrypted determinista</td></tr>
+    <tr><td>"encrypt while processing"</td><td>Confidential Computing</td></tr>
+    <tr><td>"send Defender alerts to Splunk"</td><td>Exportación continua (Continuous export) → Event Hubs</td></tr>
+    <tr><td>"alerts when unauthorized login attempts on VMs"</td><td>Defender for Servers / eventos de seguridad en Log Analytics + alerta</td></tr>
+  </tbody>
+</table>
+<h2>9. Errores a evitar</h2>
+<ol>
+  <li>Defender como SIEM → Sentinel.</li>
+  <li>Sentinel como herramienta de postura → Defender.</li>
+  <li>B2B cuando el enunciado dice "customers" o "no guest accounts".</li>
+  <li>Key Vault Standard para requisito HSM.</li>
+  <li>Dynamic Data Masking como cifrado.</li>
+  <li>Always Encrypted randomized cuando piden joins.</li>
+</ol>
+</body></html>

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — 07 · Monitoring</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — 07 · Monitoring</h1>
+<h2>1. Who does what</h2>
+<table>
+  <colgroup>
+    <col style='width:13.96%'>
+    <col style='width:49.93%'>
+    <col style='width:36.12%'>
+  </colgroup>
+  <thead>
+    <tr><th>Service / feature</th><th>What it is</th><th>Signal in the wording</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Azure Monitor</strong></td><td>Umbrella platform: metrics, logs, alerts, workbooks</td><td>generic</td></tr>
+    <tr><td><strong>Log Analytics workspace</strong></td><td>Log repository queryable with <strong>KQL</strong>; correlates different sources; basis for Log-type alerts</td><td>"correlate resource data with application data", "query logs", "alerts from logs"</td></tr>
+    <tr><td><strong>Application Insights</strong></td><td>APM: requests, dependencies, exceptions, <strong>availability tests</strong> (synthetic, from the Internet), Application Map, response-time alerts</td><td>"simulate user connections/transactions", "response time goals", "performance of the app"</td></tr>
+    <tr><td><strong>Activity Log</strong></td><td><strong>Control plane</strong> audit (who created/modified/deleted/stopped what)</td><td>"who stopped the VM", "resource changes"</td></tr>
+    <tr><td><strong>VM Insights Map / Service Map (retired)</strong></td><td><strong>Service Map retired (Sep 2025)</strong>; VM Insights Map / Dependency Agent deprecated (retires Jun 2028). Use <strong>Application Insights Application Map</strong> for app/microservice dependencies</td><td>"microservice dependencies" → App Map (legacy server questions: VM Insights Map / Service Map)</td></tr>
+    <tr><td><strong>Network Watcher</strong></td><td>Network diagnostics: IP flow verify, NSG diagnostics, next hop, connection troubleshoot, packet capture, <strong>VNet flow logs</strong> (replaces retiring NSG flow logs) + <strong>Traffic Analytics</strong></td><td>"packets allowed or denied", "next hop", "capture traffic", "flow logs"</td></tr>
+    <tr><td><strong>Workbooks</strong></td><td>Interactive reports over logs (e.g. "Inactive user accounts")</td><td>"list inactive admins"</td></tr>
+    <tr><td><strong>Azure Advisor</strong></td><td>Recommendations (cost, security, reliability, performance); <strong>does not act</strong></td><td>"recommendations"</td></tr>
+    <tr><td><strong>Defender for Cloud</strong></td><td>Security posture, JIT VM access, threat detection</td><td>"secure score", "JIT ports"</td></tr>
+    <tr><td><strong>Connection Monitor</strong></td><td>Latency/availability between endpoints (incl. ExpressRoute)</td><td>"connectivity over time"</td></tr>
+    <tr><td><strong>Managed Prometheus + Azure Managed Grafana</strong></td><td>Managed CNCF time-series metrics (<strong>PromQL</strong>) for AKS/containers + unified CNCF Grafana dashboards</td><td>"AKS/container PromQL metrics", "Grafana dashboards"</td></tr>
+    <tr><td><strong>Azure Chaos Studio / Azure Load Testing</strong></td><td><strong>Chaos Studio</strong>: resilience fault-injection drills · <strong>Load Testing</strong>: managed JMeter/Locust load tests (incl. private VNet endpoints)</td><td>"fault-injection / resilience drills" vs "JMeter/Locust load test"</td></tr>
+  </tbody>
+</table>
+<h2>2. Agents and collection</h2>
+<table>
+  <colgroup>
+    <col style='width:21.73%'>
+    <col style='width:78.27%'>
+  </colgroup>
+  <thead>
+    <tr><th>Element</th><th>What it is</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Azure Monitor Agent (AMA)</strong></td><td>Current agent for Azure VMs and (via <strong>Azure Arc</strong>) on-prem/other clouds. Replaces MMA/OMS</td></tr>
+    <tr><td><strong>Data Collection Rule (DCR)</strong></td><td>What to collect (Windows events, IIS, perf, syslog, custom), from which machines (associations, <strong>any region</strong>), where to (workspace)</td></tr>
+    <tr><td><strong>Data Collection Endpoint (DCE)</strong></td><td>Regional endpoint; required for <strong>Private Link (AMPLS)</strong>, <strong>Logs Ingestion API</strong> (custom/text logs), and <strong>Managed Prometheus</strong></td></tr>
+    <tr><td><strong>Azure Arc</strong></td><td>Brings external servers in as Azure resources → AMA, Policy, Update Manager</td></tr>
+    <tr><td><strong>Diagnostic settings</strong></td><td>PaaS resources and Entra ID → Log Analytics / Storage / Event Hubs</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Minimum DCRs:</strong> count <strong>distinct sets of data types</strong>, not regions. Windows logs (Central+East) and IIS logs (East+West) → <strong>2 DCRs</strong>; East has both associated. Workspace over public endpoint = no regional DCE.</li>
+  <li><strong>Centralized</strong> workspace for hybrid monitoring; <strong>resource-context RBAC</strong> so each team sees only its own resources.</li>
+</ul>
+<h2>3. Private Link for Azure Monitor (AMPLS)</h2>
+<pre>Workspace1 ── 1 AMPLS ──┬── Private Endpoint (VNet1 or VNet2, peered → serves both)
+                        └── Private Endpoint (VNet3, isolated)</pre>
+<ul>
+  <li><strong>Private Endpoints:</strong> one per <strong>connectivity group</strong> (peered VNets count as one; isolated ones, one each).</li>
+  <li><strong>AMPLS:</strong> normally <strong>1</strong> — groups several PEs and several workspaces.</li>
+  <li>Private DNS zones linked to the VNets to resolve the endpoints.</li>
+</ul>
+<h2>4. Alerts</h2>
+<table>
+  <colgroup>
+    <col style='width:11.65%'>
+    <col style='width:38.27%'>
+    <col style='width:50.07%'>
+  </colgroup>
+  <thead>
+    <tr><th>Signal type</th><th>Evaluates</th><th>When</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Metric</strong></td><td>Platform numeric values (CPU, DTU, requestCharge) in near real time</td><td>Simple thresholds</td></tr>
+    <tr><td><strong>Log</strong></td><td>Result of a <strong>KQL query</strong> over Log Analytics</td><td>Complex conditions: country, event type, grouped counts, non-compliant Policy, sign-in logs</td></tr>
+    <tr><td><strong>Activity Log</strong></td><td>Management events (power off, restart, deallocate, delete)</td><td>Resource changes</td></tr>
+    <tr><td><strong>Resource Health</strong></td><td>Resource availability/health</td><td>Platform outages</td></tr>
+    <tr><td><strong>Service Health</strong></td><td>Azure incidents</td><td>Maintenance/incidents</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Action Group:</strong> reusable recipients/actions (email, SMS, webhook, Function, Logic App, ITSM). Several rules share one.</li>
+  <li>3 different VM operations (off/restart/deallocate) → <strong>3 rules + 1 action group</strong>.</li>
+  <li>Log alert: <strong>period</strong> (window) and <strong>frequency</strong> (how often) are different from the <strong>threshold</strong>.</li>
+  <li><strong>Autoscale</strong> (VMSS): metric + threshold + <strong>duration</strong> (window) + <strong>cooldown</strong>; <strong>multiple profiles</strong> by schedule/date for seasonal traffic. VMSS scales <strong>horizontally</strong>, never vertically.</li>
+</ul>
+<h2>5. Log Analytics costs</h2>
+<table>
+  <colgroup>
+    <col style='width:27.34%'>
+    <col style='width:37.55%'>
+    <col style='width:35.11%'>
+  </colgroup>
+  <thead>
+    <tr><th>Lever</th><th>What it does</th><th>Side effect</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Commitment tier</strong> (100 GB/day, 200…)</td><td>Lower price per GB in exchange for a daily commitment</td><td><strong>None</strong>: everything is ingested, alerts intact</td></tr>
+    <tr><td><strong>Basic Logs (per-table data plan)</strong></td><td>Cheaper ingestion; <strong>30-day</strong> interactive retention</td><td>Single-table KQL; <strong>supports row-level Simple log alerts</strong>, breaks <strong>aggregated Log search alerts &amp; multi-table joins</strong></td></tr>
+    <tr><td><strong>Auxiliary Logs</strong></td><td>Lowest-cost verbose logs (<strong>30-day</strong> interactive + up to <strong>12-year</strong> total retention)</td><td>Single-table queries, <strong>Search Jobs</strong>, and <strong>Summary rules</strong></td></tr>
+    <tr><td><strong>Daily cap</strong></td><td>Daily ingestion limit</td><td><strong>Data is lost</strong> once exceeded; alerts go blind</td></tr>
+    <tr><td><strong>Retention</strong></td><td>Interactive (up to 2 years) + archive (up to 12 years)</td><td>Retention cost</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>"Minimize costs, ingest all logs, don't impact the alert" → <strong>commitment tier</strong> (resource: <strong>Workspace1</strong>; the data plan belongs to the table; daily cap discards data).</li>
+  <li>7-year retention of security logs → workspace with archive or export to Storage.</li>
+</ul>
+<h2>6. Application Insights vs Log Analytics (the distinction that gets tested)</h2>
+<table>
+  <colgroup>
+    <col style='width:65.04%'>
+    <col style='width:34.96%'>
+  </colgroup>
+  <thead>
+    <tr><th>Question</th><th>Answer</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Correlate resource usage with application data</td><td><strong>Log Analytics</strong> (common repository, KQL)</td></tr>
+    <tr><td>Simulate users from the Internet, measure transactions, alert on response time</td><td><strong>Application Insights</strong> (availability tests)</td></tr>
+    <tr><td>See who did what in the portal</td><td><strong>Activity Log</strong></td></tr>
+    <tr><td>App/microservice dependencies (or legacy server dependencies)</td><td><strong>Application Insights Application Map</strong> (legacy server questions: VM Insights Map / Service Map)</td></tr>
+  </tbody>
+</table>
+<h2>7. Decision tree</h2>
+<pre>What is the question?
+├─ App performance, transactions, synthetics ............... Application Insights
+├─ Query/correlate logs, query-based alerts ................ Log Analytics + Log alert
+├─ Management audit, shutdowns, changes .................... Activity Log
+├─ Network: allowed/denied, next hop, capture .............. Network Watcher
+├─ Recommendations without acting .......................... Advisor
+├─ Act automatically (SQL) ................................. Automatic tuning
+├─ Collect from hybrid VMs ................................. Arc + AMA + DCR + central workspace
+├─ Logs over private backbone .............................. AMPLS + Private Endpoints per VNet group
+└─ Reduce cost without losing data or alerts ............... Commitment tier</pre>
+<h2>8. Signals → answer</h2>
+<table>
+  <colgroup>
+    <col style='width:52.37%'>
+    <col style='width:47.63%'>
+  </colgroup>
+  <thead>
+    <tr><th>Wording</th><th>Answer</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"correlate … with …"</td><td>Log Analytics</td></tr>
+    <tr><td>"simulate user connections from the Internet"</td><td>Application Insights</td></tr>
+    <tr><td>"sign-in logs" + "store and alert"</td><td>Log Analytics + signal type Log</td></tr>
+    <tr><td>"who powered off the VM"</td><td>Activity Log alert</td></tr>
+    <tr><td>"minimum DCRs"</td><td>Sets of data types</td></tr>
+    <tr><td>"minimum private endpoints / AMPLS"</td><td>Connectivity groups / 1</td></tr>
+    <tr><td>"improve SQL performance, minimize admin effort"</td><td>Automatic tuning</td></tr>
+    <tr><td>"packets allowed or denied"</td><td>Network Watcher IP flow verify / NSG diagnostics</td></tr>
+    <tr><td>"120 GB/day, pay-as-you-go, keep all logs, keep alert"</td><td>Commitment tier on the workspace</td></tr>
+    <tr><td>"Basic Logs" on a table with an aggregated Log search alert</td><td>Breaks aggregated alert / joins → use Commitment tier (row-level Simple log alerts do work)</td></tr>
+    <tr><td>"daily cap" + "ingest all"</td><td>Loses data → ruled out</td></tr>
+    <tr><td>"hybrid servers"</td><td>Azure Arc + AMA</td></tr>
+  </tbody>
+</table>
+<h2>9. Mistakes to avoid</h2>
+<ol>
+  <li>Application Insights to correlate infrastructure and app → Log Analytics.</li>
+  <li>Metric alert for conditions that need content filtering (country, type) → Log.</li>
+  <li>One DCR per region → count data types.</li>
+  <li>One AMPLS per VNet → one is enough.</li>
+  <li>Basic Logs on tables needing <strong>aggregated Log search alerts or multi-table joins</strong> (Basic Logs only support row-level Simple log alerts).</li>
+  <li>Vertical scaling on VMSS.</li>
+</ol>
+</body></html>

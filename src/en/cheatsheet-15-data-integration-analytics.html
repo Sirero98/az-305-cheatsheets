@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — 15 · Data platforms, analytics and integration</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — 15 · Data platforms, analytics and integration</h1>
+<h2>1. Data services map</h2>
+<table>
+  <colgroup>
+    <col style='width:16.69%'>
+    <col style='width:13.53%'>
+    <col style='width:41.58%'>
+    <col style='width:28.2%'>
+  </colgroup>
+  <thead>
+    <tr><th>Service</th><th>Category</th><th>What for</th><th>Signal</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Azure Data Factory (ADF)</strong></td><td>Integration / ETL-ELT</td><td>Low-code pipelines, 90+ connectors, mapping data flows (code-free Spark), Self-hosted IR (on-prem), Azure-SSIS IR</td><td>"batch ETL", "low-code", "on-prem sources", "SSIS"</td></tr>
+    <tr><td><strong>Synapse pipelines</strong></td><td>Integration</td><td>ADF built into Synapse</td><td>Same as ADF inside Synapse</td></tr>
+    <tr><td><strong>Synapse Analytics</strong></td><td>Unified analytics platform</td><td>Dedicated SQL pools (MPP warehouse), serverless SQL (query the lake), Spark pools, pipelines, Synapse Link</td><td>"data warehouse", "query the lake directly"</td></tr>
+    <tr><td><strong>Microsoft Fabric</strong></td><td>Unified analytics SaaS</td><td>Lakehouse, Warehouse, Data Factory, Real-Time, Power BI with OneLake and <strong>Direct Lake</strong></td><td>"single SaaS platform", "Power BI without import"</td></tr>
+    <tr><td><strong>Azure Databricks</strong></td><td>Managed Spark</td><td>Data engineering, ML, Delta Lake; <strong>Unity Catalog</strong> (replaces deprecated Credential Passthrough)</td><td>"Spark", "notebooks", "ML at scale"</td></tr>
+    <tr><td><strong>Azure Stream Analytics</strong></td><td>Real-time streaming</td><td><strong>SQL</strong> queries over streams (Event Hubs, IoT Hub, Blob) with time windows; outputs to SQL, Cosmos, Power BI, Functions…</td><td>"real-time", "windowing", "SQL-like over streams", "Power BI dashboard live"</td></tr>
+    <tr><td><strong>Azure Data Explorer (ADX / Kusto)</strong></td><td>Log and time-series analytics</td><td>Massive ingestion, interactive <strong>KQL</strong> queries over TB in seconds; powers <strong>Fabric Eventhouse (Real-Time Intelligence)</strong>, Log Analytics and Sentinel</td><td>"telemetry analytics", "time series", "interactive ad-hoc over billions of rows"</td></tr>
+    <tr><td><strong>Event Hubs / IoT Hub</strong></td><td>Ingestion</td><td>See below</td><td></td></tr>
+    <tr><td><strong>Data Lake Storage Gen2</strong></td><td>Lake storage</td><td>Hierarchical namespace, POSIX ACLs, Hadoop</td><td>"lake", "Hadoop", "directories by date"</td></tr>
+    <tr><td><strong>Cosmos DB</strong></td><td>Global NoSQL</td><td>See cheatsheet 09</td><td></td></tr>
+    <tr><td><strong>Azure SQL / Hyperscale</strong></td><td>Relational</td><td>See cheatsheet 09 (Hyperscale up to 128 TB)</td><td></td></tr>
+    <tr><td><strong>Azure Managed Redis</strong> (Cache for Redis)</td><td>Cache</td><td>Session state, read cache (replaces Cache for Redis, retiring Sep 2028)</td><td>"near the app"</td></tr>
+    <tr><td><strong>Microsoft Purview</strong></td><td>Data governance</td><td>Catalog, classification, lineage, glossary</td><td>"discover and classify sensitive data"</td></tr>
+    <tr><td><strong>Fabric External Data Sharing</strong> (legacy: Data Share)</td><td>Sharing</td><td>In-place lake / snapshot sharing with other organizations</td><td>"partner", "restricted access to snapshots"</td></tr>
+    <tr><td><strong>Azure AI Search</strong></td><td>Search / RAG</td><td><strong>Hybrid search</strong> (BM25 + Vector w/ RRF), <strong>Semantic Ranker</strong>, OCR/AI skillsets &amp; document ACLs for RAG</td><td>"search across documents", "RAG", "hybrid/vector search"</td></tr>
+  </tbody>
+</table>
+<h2>2. Data Factory: pieces that come up</h2>
+<table>
+  <colgroup>
+    <col style='width:17.99%'>
+    <col style='width:82.01%'>
+  </colgroup>
+  <thead>
+    <tr><th>Piece</th><th>Detail</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Pipeline / activities</strong></td><td>Copy, Data Flow, Lookup, ForEach, Execute SSIS, Databricks notebook…</td></tr>
+    <tr><td><strong>Integration Runtime (IR)</strong></td><td><strong>Azure IR</strong> (cloud, managed) · <strong>Self-hosted IR</strong> (installed on-prem/VM for private sources; formerly Data Management Gateway; HA with multiple nodes) · <strong>Azure-SSIS IR</strong> (runs SSIS packages; SSISDB in Azure SQL DB or MI)</td></tr>
+    <tr><td><strong>Mapping data flows</strong></td><td>Visual transformations executed on managed Spark</td></tr>
+    <tr><td><strong>Triggers</strong></td><td><strong>Schedule</strong> (N:M pipelines, future only) · <strong>Tumbling window</strong> (1:1 pipeline, non-overlapping windows, historical backfill, self-dependency, retries) · <strong>Event-based</strong> (Blob created/deleted via Event Grid) · Manual</td></tr>
+    <tr><td><strong>Linked services / datasets</strong></td><td>Connections and structures</td></tr>
+    <tr><td><strong>Managed VNet + Private Endpoints</strong></td><td>Azure IR inside a managed network to reach private PaaS</td></tr>
+    <tr><td><strong>CI/CD</strong></td><td>Git integration (Azure Repos / GitHub), ARM export</td></tr>
+    <tr><td><strong>Monitoring</strong></td><td>Azure Monitor, alerts on pipeline failure</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>ADF <strong>moves and transforms</strong>; it does <strong>not</strong> share data with third parties (Fabric External Data Sharing / Data Share) nor analyze in real time (Stream Analytics).</li>
+</ul>
+<h2>3. Streaming: who does what</h2>
+<table>
+  <colgroup>
+    <col style='width:46.62%'>
+    <col style='width:53.38%'>
+  </colgroup>
+  <thead>
+    <tr><th>Stage</th><th>Service</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Device telemetry ingestion (bidirectional, device management, DPS)</td><td><strong>IoT Hub</strong></td></tr>
+    <tr><td>App event / log ingestion (unidirectional, high volume, Kafka)</td><td><strong>Event Hubs</strong></td></tr>
+    <tr><td>Automatic capture to Storage/ADLS by date</td><td><strong>Event Hubs Capture</strong></td></tr>
+    <tr><td>Real-time processing with SQL and windows</td><td><strong>Stream Analytics</strong></td></tr>
+    <tr><td>Real-time processing with code / Spark</td><td><strong>Functions</strong> (per event) / <strong>Databricks / Synapse Spark</strong> Structured Streaming</td></tr>
+    <tr><td>Interactive analytics over ingested data</td><td><strong>Data Explorer</strong></td></tr>
+    <tr><td>Live dashboard</td><td><strong>Power BI</strong> (streaming dataset from Stream Analytics)</td></tr>
+    <tr><td>Store results</td><td>SQL, Cosmos DB, ADLS</td></tr>
+    <tr><td>Edge</td><td><strong>IoT Edge</strong> (modules on the device; Stream Analytics on IoT Edge)</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>"IoT devices" + "device provisioning / twins / commands to devices" → <strong>IoT Hub</strong>; only massive inbound telemetry without management → <strong>Event Hubs</strong> is cheaper.</li>
+  <li>"hot path" (seconds) → Stream Analytics; "cold path" (batch) → ADF/Synapse; "warm path" (minutes, interactive) → Data Explorer.</li>
+</ul>
+<h2>4. Warehousing and lakehouse: choosing the engine</h2>
+<table>
+  <colgroup>
+    <col style='width:48.06%'>
+    <col style='width:51.94%'>
+  </colgroup>
+  <thead>
+    <tr><th>Need</th><th>Engine</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Relational MPP warehouse, few heavy queries</td><td>Synapse <strong>dedicated SQL pool</strong> (≤128 concurrent)</td></tr>
+    <tr><td>Relational warehouse, <strong>high concurrency (&gt;128)</strong>, up to <strong>128 TB</strong></td><td><strong>Azure SQL Hyperscale</strong></td></tr>
+    <tr><td>Query lake files without loading (pay per TB scanned)</td><td>Synapse <strong>serverless SQL</strong></td></tr>
+    <tr><td>Spark transformations, Delta Lake, ML</td><td>Databricks / Synapse Spark / Fabric</td></tr>
+    <tr><td>Analytics over Cosmos DB without ETL</td><td><strong>Microsoft Fabric Mirroring</strong> (Delta Parquet in OneLake, zero-ETL; replaces deprecated Synapse Link)</td></tr>
+    <tr><td>Analytics over Azure SQL without ETL</td><td><strong>Microsoft Fabric Mirroring</strong> for Azure SQL (replaces deprecated Synapse Link for SQL)</td></tr>
+    <tr><td>Logs / time series at scale</td><td>Data Explorer</td></tr>
+    <tr><td>Power BI over the lake without import</td><td>Fabric <strong>Direct Lake</strong></td></tr>
+    <tr><td>Saturated Fabric capacity</td><td>Scale the SKU (F4 → F8…), optimize refreshes, workspace governance</td></tr>
+  </tbody>
+</table>
+<h2>5. Purview (data governance)</h2>
+<table>
+  <colgroup>
+    <col style='width:22.01%'>
+    <col style='width:77.99%'>
+  </colgroup>
+  <thead>
+    <tr><th>Feature</th><th>What it does</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Data Map</strong></td><td>Scans sources (Azure, on-prem via self-hosted IR, AWS, Power BI) and builds the map</td></tr>
+    <tr><td><strong>Data Catalog</strong></td><td>Asset search, business glossary, owners</td></tr>
+    <tr><td><strong>Classification</strong></td><td>Detects sensitive data (PII, cards) with built-in and custom rules</td></tr>
+    <tr><td><strong>Lineage</strong></td><td>Source → transformations (ADF, Synapse) → reports</td></tr>
+    <tr><td><strong>Data Estate Insights</strong></td><td>Coverage and sensitivity metrics</td></tr>
+    <tr><td>Signal</td><td>"catalog", "classify sensitive data across the estate", "lineage", "data governance"</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>Purview ≠ Azure Policy (governs resources, not data) ≠ Defender (security) ≠ Fabric External Data Sharing (Data Share).</li>
+  <li><strong>Roadmap note:</strong> standalone Purview Data Governance retires Nov 2027 into <strong>Fabric OneLake Catalog</strong>, while <strong>Purview Data Security / Compliance</strong> (DLP, Sensitivity Labels) remains active (keep Purview governance signals for AZ-305).</li>
+</ul>
+<h2>6. Databricks: exam points</h2>
+<table>
+  <colgroup>
+    <col style='width:34.39%'>
+    <col style='width:65.61%'>
+  </colgroup>
+  <thead>
+    <tr><th>Topic</th><th>Rule</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>User identity / fine-grained access down to ADLS</td><td><strong>Unity Catalog</strong> (external locations + storage credentials; replaces deprecated Credential Passthrough removed in DBR 20+)</td></tr>
+    <tr><td>On-prem apps calling the workspace, staff turnover</td><td><strong>Service principal</strong> (not PAT, not managed identity outside Azure)</td></tr>
+    <tr><td>Secrets</td><td>Secret scopes backed by Key Vault</td></tr>
+    <tr><td>Query performance</td><td>Photon (engine), not security</td></tr>
+    <tr><td>Private networking</td><td>VNet injection, Private Link</td></tr>
+    <tr><td>Tiers</td><td><strong>Standard tier retired Oct 2026</strong> — all workspaces <strong>Premium</strong> (granular RBAC, Unity Catalog, audit logs)</td></tr>
+  </tbody>
+</table>
+<h2>7. Decision tree</h2>
+<pre>What do I do with the data?
+├─ Move / transform in batch, low-code .................. Data Factory (Self-hosted IR if on-prem)
+├─ Process a real-time stream with SQL .................. Stream Analytics
+├─ Process a stream with code ........................... Functions / Spark streaming
+├─ Ingest from devices with management .................. IoT Hub
+├─ Ingest massive app events ............................ Event Hubs
+├─ Query logs/telemetry interactively ................... Data Explorer (Fabric Eventhouse)
+├─ Relational MPP warehouse ............................. Synapse dedicated pool (Hyperscale if &gt;128 concurrent)
+├─ Query the lake without loading ....................... Synapse serverless
+├─ Spark / ML ........................................... Databricks / Synapse Spark
+├─ Analytics over Cosmos DB / SQL without ETL ........... Fabric Mirroring (legacy: Synapse Link)
+├─ Catalog and classify data ............................ Purview (OneLake Catalog)
+├─ Share with a partner ................................. Fabric External Data Sharing (legacy: Data Share)
+└─ Single SaaS platform with Power BI ................... Fabric</pre>
+<h2>8. Signals → answer</h2>
+<table>
+  <colgroup>
+    <col style='width:52.23%'>
+    <col style='width:47.77%'>
+  </colgroup>
+  <thead>
+    <tr><th>Wording</th><th>Answer</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"low-code batch ETL", "mapping data flows"</td><td>Data Factory</td></tr>
+    <tr><td>"run existing SSIS packages"</td><td>Azure-SSIS IR</td></tr>
+    <tr><td>"ADF must read SQL Server on-prem"</td><td>Self-hosted Integration Runtime</td></tr>
+    <tr><td>"real-time aggregation with time windows, SQL syntax"</td><td>Stream Analytics</td></tr>
+    <tr><td>"device twins, provisioning, cloud-to-device"</td><td>IoT Hub</td></tr>
+    <tr><td>"interactive queries over billions of log rows"</td><td>Data Explorer</td></tr>
+    <tr><td>"query JSON files in the lake directly"</td><td>Synapse serverless SQL</td></tr>
+    <tr><td>"50 TB relational + 300 concurrent reads"</td><td>Hyperscale</td></tr>
+    <tr><td>"near real-time analytics on Cosmos DB"</td><td>Fabric Mirroring (legacy: Synapse Link)</td></tr>
+    <tr><td>"user identity enforces folder ACLs in Databricks"</td><td>Unity Catalog (legacy: Credential Passthrough)</td></tr>
+    <tr><td>"classify sensitive data across sources, lineage"</td><td>Purview</td></tr>
+    <tr><td>"give Fabrikam restricted access to snapshots"</td><td>Fabric External Data Sharing (legacy: Data Share)</td></tr>
+    <tr><td>"reduce table scans in Table Storage"</td><td>Migrate to Cosmos DB with a suitable partition key</td></tr>
+  </tbody>
+</table>
+<h2>9. Mistakes to avoid</h2>
+<ol>
+  <li>Stream Analytics for batch ETL → ADF.</li>
+  <li>Event Hubs when device management is required → IoT Hub.</li>
+  <li>Synapse dedicated pool with high concurrency → Hyperscale.</li>
+  <li>Purview to govern resources → Policy.</li>
+  <li>Data Factory to share with third parties → Fabric External Data Sharing (Data Share).</li>
+  <li>PAT in Databricks with staff turnover → service principal.</li>
+</ol>
+</body></html>

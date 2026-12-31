@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — 06 · Messaging and events</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — 06 · Messaging and events</h1>
+<h2>1. The four services</h2>
+<table>
+  <colgroup>
+    <col style='width:18.71%'>
+    <col style='width:16.55%'>
+    <col style='width:16.83%'>
+    <col style='width:23.74%'>
+    <col style='width:24.17%'>
+  </colgroup>
+  <thead>
+    <tr><th></th><th>Queue Storage</th><th>Service Bus</th><th>Event Hubs</th><th>Event Grid</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Type</strong></td><td>Simple queue</td><td>Enterprise broker (queues + topics)</td><td>Event streaming</td><td>Push notifications</td></tr>
+    <tr><td><strong>What it carries</strong></td><td>Small messages (64 KB)</td><td>Messages (256 KB Std; 100 MB Prem over AMQP, 1 MB HTTP)</td><td>Massive data/telemetry streams</td><td>Discrete events ("something happened")</td></tr>
+    <tr><td><strong>Model</strong></td><td>Pull</td><td>Pull (queues) / pub-sub (topics)</td><td>Pull, partitioned, consumer groups</td><td><strong>Push</strong> (Basic/System) + <strong>Pull &amp; MQTT Broker</strong> (Namespaces)</td></tr>
+    <tr><td><strong>Volume</strong></td><td>Very high (500 TiB/queue, 5 PiB/account)</td><td>High</td><td><strong>Millions/sec</strong></td><td>Individual events</td></tr>
+    <tr><td><strong>Guaranteed order (FIFO)</strong></td><td>✗ (best effort)</td><td>✓ with <strong>sessions</strong></td><td>Per partition</td><td>✗</td></tr>
+    <tr><td><strong>Transactions / duplicates / dead-letter</strong></td><td>✗</td><td>✓ (dedup, DLQ, transactions)</td><td>✗</td><td>24 h retries, optional dead-letter</td></tr>
+    <tr><td><strong>Retention</strong></td><td>Up to 7 days</td><td>Until configurable expiry</td><td>1–7 days (up to 90 in Premium/Dedicated), <strong>replayable</strong></td><td>24 h retries (Push); up to 7 days (Namespace Pull)</td></tr>
+    <tr><td><strong>Protocols</strong></td><td>REST</td><td>AMQP, REST</td><td>AMQP, Kafka, REST</td><td>HTTPS, webhooks, CloudEvents, MQTT (Namespaces)</td></tr>
+    <tr><td><strong>Typical producers</strong></td><td>Apps</td><td>Apps</td><td>Apps, devices, <strong>diagnostic settings</strong></td><td>Azure resources (Blob, ARM, Key Vault, IoT Hub), custom topics</td></tr>
+    <tr><td><strong>Typical consumers</strong></td><td>Apps, Functions</td><td>Apps, Functions, Logic Apps</td><td>Stream Analytics, Functions, Databricks, Synapse</td><td>Functions, Logic Apps, webhooks, Event Hubs</td></tr>
+    <tr><td><strong>Typical case</strong></td><td>Cheap queue between microservices</td><td>Orders, FIFO, pub/sub, integration</td><td>IoT telemetry, logs, clickstream</td><td>"When a blob is created, run X"</td></tr>
+  </tbody>
+</table>
+<h2>2. Service Bus: exam features</h2>
+<table>
+  <colgroup>
+    <col style='width:22.88%'>
+    <col style='width:55.83%'>
+    <col style='width:21.29%'>
+  </colgroup>
+  <thead>
+    <tr><th>Feature</th><th>What it does</th><th>Signal</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Sessions</strong></td><td>Groups messages by SessionId; <strong>guaranteed FIFO</strong> and one consumer per session</td><td>"FIFO", "process in order"</td></tr>
+    <tr><td><strong>Partitioning</strong></td><td>Spreads the queue across brokers → more throughput; <strong>breaks global order</strong></td><td>"throughput", never "FIFO"</td></tr>
+    <tr><td><strong>Topics + subscriptions</strong></td><td>Pub/sub with filters per subscription</td><td>"multiple subscribers", "filter"</td></tr>
+    <tr><td><strong>Auto-forwarding</strong></td><td>Chains topic/subscription → destination queue</td><td>"forward to individual queues"</td></tr>
+    <tr><td><strong>Dead-letter queue</strong></td><td>Messages that cannot be processed</td><td>"poison messages"</td></tr>
+    <tr><td><strong>Duplicate detection</strong></td><td>Discards duplicates by MessageId</td><td>"exactly once"</td></tr>
+    <tr><td><strong>Scheduled delivery / deferral</strong></td><td>Deliver later / postpone</td><td>"delay"</td></tr>
+    <tr><td><strong>Premium</strong></td><td>Dedicated resources, VNet/Private Endpoint, large messages (up to 100 MB over AMQP; 1 MB HTTP)</td><td>"isolation", "large messages"</td></tr>
+    <tr><td><strong>Geo-DR vs Geo-Replication</strong></td><td><strong>Geo-DR</strong> replicates <strong>metadata/entities ONLY</strong> (NO messages); <strong>Geo-Replication</strong> (Premium) replicates metadata <strong>+ message data</strong> across regions</td><td>"metadata failover" vs "no message loss"</td></tr>
+  </tbody>
+</table>
+<h2>3. Event Grid vs Event Hubs (the usual confusion)</h2>
+<table>
+  <colgroup>
+    <col style='width:14.82%'>
+    <col style='width:41.87%'>
+    <col style='width:43.31%'>
+  </colgroup>
+  <thead>
+    <tr><th>Question</th><th>Event Grid</th><th>Event Hubs</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Who produces?</td><td>Azure resources that support it natively, or your app (custom topic)</td><td>Apps, devices, <strong>diagnostic settings of any service (incl. Entra ID)</strong></td></tr>
+    <tr><td>What do I want to do?</td><td><strong>React</strong> to each event</td><td><strong>Ingest, retain and analyze</strong> a stream</td></tr>
+    <tr><td>Size / frequency</td><td>Small, sporadic</td><td>Large, continuous</td></tr>
+    <tr><td>Mental phrase</td><td>"Tell me when something happens"</td><td>"Give me everything that happens, raw"</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Entra ID does not publish to Event Grid.</strong> Its logs only come out via <strong>diagnostic settings</strong> → Log Analytics / Storage / <strong>Event Hubs</strong>.</li>
+  <li>Pipeline "Entra ID → ? → ? → Cosmos DB": <strong>Event Hubs → Functions → Cosmos DB</strong>.</li>
+  <li><strong>Event Grid runs C# code with access to a private IP + minimum cost</strong> → <strong>Functions Flex Consumption</strong> (or <strong>Premium</strong> if Flex is not listed; classic Consumption has no VNet; <em>Logic Apps ISE retired Aug 2024</em>).</li>
+</ul>
+<h2>4. Diagnostic settings: the three destinations</h2>
+<table>
+  <colgroup>
+    <col style='width:17.55%'>
+    <col style='width:43.31%'>
+    <col style='width:39.14%'>
+  </colgroup>
+  <thead>
+    <tr><th>Destination</th><th>What for</th><th>Signal</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Log Analytics</strong></td><td>Query (KQL) and <strong>alert</strong></td><td>"analyze", "alerts"</td></tr>
+    <tr><td><strong>Storage account</strong></td><td>Cheap long-term archiving</td><td>"retain for 7 years", "archive"</td></tr>
+    <tr><td><strong>Event Hubs</strong></td><td><strong>Streaming</strong> to SIEM / external system / pipeline</td><td>"third-party SIEM", "stream", "Cosmos DB"</td></tr>
+  </tbody>
+</table>
+<h2>5. Other integration services</h2>
+<table>
+  <colgroup>
+    <col style='width:31.94%'>
+    <col style='width:46.91%'>
+    <col style='width:21.15%'>
+  </colgroup>
+  <thead>
+    <tr><th>Service</th><th>What it is</th><th>Signal</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Logic Apps</strong></td><td>Low-code orchestration with connectors; <strong>Consumption</strong> (serverless, no VNet) vs <strong>Standard</strong> (single-tenant, outbound VNet integration + inbound Private Endpoint, or inside ASE v3; <em>ISE retired Aug 2024</em>)</td><td>"no code", "connectors", "workflow"</td></tr>
+    <tr><td><strong>Functions</strong></td><td>Code in response to events; Consumption (<em>Linux Consumption retires Sep 2028</em>) / <strong>Flex Consumption</strong> (recommended serverless + VNet) / Premium (VNet, pre-warmed) / Dedicated</td><td>"custom code", "C#"</td></tr>
+    <tr><td><strong>Durable Functions</strong></td><td>Stateful workflows; <strong>Orchestrator</strong> defines the flow and the <strong>durable timers</strong>; Activity does the work; Client starts it</td><td>"durable timer" → Orchestrator</td></tr>
+    <tr><td><strong>On-premises Data Gateway</strong></td><td>Logic Apps / Power BI / Power Automate access on-prem SQL without opening ports</td><td>"no inbound ports"</td></tr>
+    <tr><td><strong>Self-hosted Integration Runtime</strong> (formerly Data Management Gateway)</td><td>Data Factory / Synapse access on-prem data</td><td>"ADF + on-premises"</td></tr>
+    <tr><td><strong>Notification Hubs</strong></td><td>Push to mobile (iOS/Android)</td><td>"mobile push"</td></tr>
+    <tr><td><strong>SignalR Service</strong></td><td>Real time to browsers</td><td>"real-time web"</td></tr>
+    <tr><td><strong>Azure Managed Redis</strong> (Cache for Redis)</td><td>In-memory cache, distributed <strong>session state</strong> (serializable); replaces Cache for Redis (retires Sep 2028)</td><td>"session state", "serializable", "near the app"</td></tr>
+    <tr><td><strong>Azure Front Door (CDN)</strong></td><td>Static content &amp; edge caching close to the <strong>user</strong> (replaces Azure CDN classic, retiring Sep 2027)</td><td>"near the user"</td></tr>
+  </tbody>
+</table>
+<h2>6. Decision tree</h2>
+<pre>What do I need to move?
+├─ A notice that something happened in Azure, to react ....... Event Grid
+├─ A massive data stream to analyze / retain ................. Event Hubs
+├─ Entra ID logs / diagnostic settings to the outside ........ Event Hubs
+├─ Messages with FIFO / transactions / pub-sub / DLQ ......... Service Bus (sessions for FIFO)
+├─ Simple, cheap, REST queue, no guarantees .................. Queue Storage
+├─ Push to mobile ........................................... Notification Hubs
+└─ Scalable web session state ............................... Azure Managed Redis (Cache for Redis)</pre>
+<h2>7. Signals → answer</h2>
+<table>
+  <colgroup>
+    <col style='width:66.04%'>
+    <col style='width:33.96%'>
+  </colgroup>
+  <thead>
+    <tr><th>Wording</th><th>Answer</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"FIFO"</td><td>Service Bus + sessions</td></tr>
+    <tr><td>"forward to individual queues from a topic"</td><td>Auto-forwarding</td></tr>
+    <tr><td>"simple REST queue between microservices"</td><td>Queue Storage</td></tr>
+    <tr><td>"user creation and role assignment events → Cosmos DB", service 1</td><td>Event Hubs (service 2: Functions)</td></tr>
+    <tr><td>"blob created → process it"</td><td>Event Grid</td></tr>
+    <tr><td>"IoT telemetry, millions of events"</td><td>Event Hubs</td></tr>
+    <tr><td>"code in response to Event Grid + private IP + min cost"</td><td>Functions Flex Consumption (or Premium)</td></tr>
+    <tr><td>"durable timer"</td><td>Orchestrator function</td></tr>
+    <tr><td>"Logic App → SQL on-prem, no inbound ports"</td><td>On-premises Data Gateway</td></tr>
+    <tr><td>"session state, serializable, scalable"</td><td>Azure Managed Redis / Cache for Redis</td></tr>
+  </tbody>
+</table>
+<h2>8. Mistakes to avoid</h2>
+<ol>
+  <li>Event Grid for Entra ID logs → it is not a diagnostic settings destination.</li>
+  <li>Partitioning for FIFO → breaks the order; sessions.</li>
+  <li>Queue Storage when order or transactions are required.</li>
+  <li>Classic Functions Consumption to reach a private IP (use <strong>Flex Consumption</strong> or Premium).</li>
+  <li>Output Cache provider confused with Session State provider (Redis).</li>
+</ol>
+</body></html>

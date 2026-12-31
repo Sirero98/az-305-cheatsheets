@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — 13 · Advanced networking</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — 13 · Advanced networking</h1>
+<h2>1. Network services by function</h2>
+<table>
+  <colgroup>
+    <col style='width:14.24%'>
+    <col style='width:53.96%'>
+    <col style='width:31.8%'>
+  </colgroup>
+  <thead>
+    <tr><th>Service</th><th>What it does</th><th>Signal in the wording</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Azure Bastion</strong></td><td>RDP/SSH (TLS 443) to VMs without PIP. <strong>4 SKUs:</strong> <strong>Developer</strong> (free, no <code>AzureBastionSubnet</code>/PIP, 1 VM, no peering) · <strong>Basic</strong> (portal, peering) · <strong>Standard</strong> (native client, scaling, file transfer, IP connect) · <strong>Premium</strong> (<strong>session recording, private-only/no PIP</strong>)</td><td>"manage VMs without public IPs", "no RDP exposed"</td></tr>
+    <tr><td><strong>NAT Gateway</strong></td><td>Outbound Internet access with <strong>fixed public IP(s)</strong>, up to 64k SNAT ports per IP, zonal</td><td>"predictable outbound IP", "SNAT port exhaustion"</td></tr>
+    <tr><td><strong>DDoS Protection</strong></td><td><strong>Network Protection</strong> (per VNet, all PIPs, ~$3k/month, Rapid Response [DRR] &amp; autoscale cost protection) / <strong>IP Protection</strong> (per PIP); <strong>DDoS Infrastructure Protection</strong> (free, always on; formerly "Basic")</td><td>"protect public IPs from volumetric attacks", "cost-effective for few IPs" → IP Protection</td></tr>
+    <tr><td><strong>Azure Firewall</strong></td><td>Managed L3-L7 firewall; Standard (FQDN, threat intel) / Premium (TLS inspection, IDPS, URL filtering) / Basic (SMB)</td><td>"FQDN filtering", "central inspection", "TLS inspection" → Premium</td></tr>
+    <tr><td><strong>Firewall Manager</strong></td><td>Centralized firewall policies for several firewalls / secured hubs</td><td>"manage policies across hubs"</td></tr>
+    <tr><td><strong>Private Endpoint</strong></td><td>NIC with a private IP pointing to a PaaS service; disable public network access separately; needs a Private DNS zone privatelink.*</td><td>"no public endpoint", "access from on-prem via ER/VPN"</td></tr>
+    <tr><td><strong>Private Link Service</strong></td><td>Expose <strong>your own service</strong> (behind a Standard LB) to consumers in other VNets/tenants via Private Endpoint</td><td>"expose our service privately to customers"</td></tr>
+    <tr><td><strong>Service Endpoint</strong></td><td>The subnet reaches the PaaS over the backbone; the service keeps its public IP but accepts only that VNet</td><td>"restrict storage to a VNet" without requiring a private IP</td></tr>
+    <tr><td><strong>DNS Private Resolver</strong></td><td><strong>Hybrid</strong> conditional DNS resolution between on-prem and Azure without DNS VMs (inbound endpoint: on-prem → Azure; outbound + ruleset: Azure → on-prem)</td><td>"on-prem must resolve private endpoints", "replace DNS VMs"</td></tr>
+    <tr><td><strong>Private DNS Zones</strong></td><td>Private zones linked to VNets; VM auto-registration</td><td>"name resolution across VNets"</td></tr>
+    <tr><td><strong>Azure DNS</strong></td><td>Public zones; alias records</td><td>"host public domain"</td></tr>
+    <tr><td><strong>Route Server</strong></td><td><strong>BGP</strong> exchange between NVAs and the VNet; no manual UDRs; also with ER/VPN gateways</td><td>"NVA advertises routes dynamically"</td></tr>
+    <tr><td><strong>Network Function Manager</strong></td><td>Deploys network functions on Azure Stack Edge</td><td>Common distractor</td></tr>
+    <tr><td><strong>Virtual Network Manager</strong></td><td>Centralized management of connectivity (mesh/hub-spoke) and admin security rules at scale</td><td>"many VNets, connectivity at scale"</td></tr>
+    <tr><td><strong>Network Watcher</strong></td><td>Diagnostics: IP flow verify, NSG diagnostics, next hop, connection troubleshoot, packet capture, <strong>VNet flow logs</strong> (replaces NSG flow logs: blocked Jun 2025, retires Sep 2027), topology</td><td>"allowed or denied", "why can't VM1 reach"</td></tr>
+    <tr><td><strong>Traffic Analytics</strong></td><td>Analytics over <strong>VNet flow logs</strong> in Log Analytics</td><td>"visualize traffic patterns"</td></tr>
+    <tr><td><strong>Connection Monitor</strong></td><td>Latency/loss between endpoints (Azure, on-prem, Internet)</td><td>"monitor ExpressRoute latency"</td></tr>
+  </tbody>
+</table>
+<h2>2. ExpressRoute in detail</h2>
+<table>
+  <colgroup>
+    <col style='width:15.83%'>
+    <col style='width:84.17%'>
+  </colgroup>
+  <thead>
+    <tr><th>Concept</th><th>Detail</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Peering</strong></td><td><strong>Private peering</strong> (VNets) · <strong>Microsoft peering</strong> (Microsoft 365, PaaS with public IP, requires NAT and route filters) · (Public peering retired)</td></tr>
+    <tr><td><strong>Circuit</strong></td><td>Redundant pair of cross-connections by design; SLA 99.95 %; SKUs Local / Standard (same geo) / <strong>Premium</strong> (global, &gt;10 VNets, more routes)</td></tr>
+    <tr><td><strong>ExpressRoute Direct</strong></td><td>10/100 Gbps directly to Microsoft without a provider; supports <strong>MACsec</strong></td></tr>
+    <tr><td><strong>Global Reach</strong></td><td>Connects two on-prem sites <strong>to each other</strong> through their ER circuits</td></tr>
+    <tr><td><strong>FastPath</strong></td><td>Traffic bypasses the gateway → lower latency and higher throughput (Ultra Performance / ErGw3AZ)</td></tr>
+    <tr><td><strong>Gateway SKUs</strong></td><td>Standard, HighPerformance, UltraPerformance, ErGw1/2/3AZ (zone-redundant)</td></tr>
+    <tr><td><strong>Encryption</strong></td><td><strong>Not encrypted by default</strong>; IPsec VPN over ER (private peering) or MACsec (ER Direct)</td></tr>
+    <tr><td><strong>Failover</strong></td><td>S2S VPN over the Internet as backup ("no MPLS"); or a second circuit with another provider</td></tr>
+    <tr><td><strong>ER + VPN coexistence</strong></td><td>Same gateway subnet, VPN as backup; BGP prefers ER</td></tr>
+    <tr><td><strong>Virtual WAN</strong></td><td>ER only with Standard SKU</td></tr>
+  </tbody>
+</table>
+<h2>3. VPN Gateway in detail</h2>
+<table>
+  <colgroup>
+    <col style='width:14.53%'>
+    <col style='width:85.47%'>
+  </colgroup>
+  <thead>
+    <tr><th>Concept</th><th>Detail</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Site-to-Site</strong></td><td>IPsec/IKE; route-based (recommended, BGP, multi-site) vs policy-based (Basic, single tunnel)</td></tr>
+    <tr><td><strong>Point-to-Site</strong></td><td>SSTP (Windows only) / IKEv2 / <strong>OpenVPN</strong> (cross-platform, Entra ID auth); auth by <strong>certificate</strong> (public root uploaded to Azure, client cert on devices, revocation by thumbprint), RADIUS or Entra ID</td></tr>
+    <tr><td><strong>VNet-to-VNet</strong></td><td>Tunnel between gateways; alternative: peering (no encryption, cheaper)</td></tr>
+    <tr><td><strong>Active-active</strong></td><td>Two public IPs, two tunnels; HA</td></tr>
+    <tr><td><strong>Zone-redundant SKUs</strong></td><td>VpnGw1AZ…</td></tr>
+    <tr><td><strong>SKUs</strong></td><td>Basic (retired for new deployments, no BGP) → VpnGw1-5; throughput and tunnels grow</td></tr>
+    <tr><td><strong>Gateway transit</strong></td><td>Spoke uses the hub's gateway via peering ("Use remote gateways" / "Allow gateway transit")</td></tr>
+    <tr><td><strong>Local Network Gateway</strong></td><td>Represents the on-prem site (public IP + prefixes)</td></tr>
+    <tr><td><strong>Gateway Subnet</strong></td><td>Mandatory, /27 or larger recommended</td></tr>
+  </tbody>
+</table>
+<h2>4. Peering and routing</h2>
+<table>
+  <colgroup>
+    <col style='width:21.58%'>
+    <col style='width:78.42%'>
+  </colgroup>
+  <thead>
+    <tr><th>Rule</th><th>Detail</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Peering <strong>is not transitive</strong></td><td>A↔B and B↔C does not give A↔C; solutions: direct peering, hub with NVA/Azure Firewall + UDRs, Virtual WAN</td></tr>
+    <tr><td>Global peering</td><td>Between regions; supports Gateway Transit (cannot reach retired Basic LB frontends; use Standard LB)</td></tr>
+    <tr><td><strong>UDR</strong></td><td>Route table per subnet; next hop: VNet, Internet, Virtual appliance (IP), Virtual network gateway, None</td></tr>
+    <tr><td><strong>Force traffic through the firewall</strong></td><td>UDR with next hop = firewall private IP on the source subnets; 0.0.0.0/0 → firewall to force egress</td></tr>
+    <tr><td><strong>NVA</strong></td><td>VM with <strong>IP forwarding</strong> enabled; single point of failure → HA pair behind an Internal LB (HA ports) or Azure Firewall</td></tr>
+    <tr><td><strong>BGP</strong></td><td>Propagation of ER/VPN routes; "Disable BGP route propagation" on the route table so a spoke does not learn on-prem routes</td></tr>
+    <tr><td><strong>Subnet sizing</strong></td><td>Azure reserves <strong>5 IPs</strong>; <code>/29</code> min (3 usable); <code>GatewaySubnet /27</code>; <code>AzureBastionSubnet /26</code>; <code>AzureFirewallSubnet /26</code>; <code>AzureFirewallManagementSubnet /26</code>; <code>RouteServerSubnet /26</code>; DNS Private Resolver <code>/28–/24</code></td></tr>
+    <tr><td><strong>Overlap</strong></td><td>Forbidden between connected networks (peering, VPN, ER)</td></tr>
+    <tr><td><strong>Service tags</strong></td><td>Groups of service IPs (Storage, Sql, AzureCloud) for NSG/Firewall</td></tr>
+    <tr><td><strong>ASG</strong></td><td>Group NICs for NSG rules by app role</td></tr>
+  </tbody>
+</table>
+<h2>5. Network security: what filters what</h2>
+<table>
+  <colgroup>
+    <col style='width:12.81%'>
+    <col style='width:5.9%'>
+    <col style='width:44.03%'>
+    <col style='width:37.27%'>
+  </colgroup>
+  <thead>
+    <tr><th>Tool</th><th>Layer</th><th>Criteria</th><th>Scope</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>NSG</strong></td><td>3-4</td><td>IP, port, protocol, service tags, ASG; stateful</td><td>Subnet + NIC (both must allow: inbound Subnet→NIC, outbound NIC→Subnet); inside each NSG, <strong>lowest priority number (100–4096) wins first match (Allow or Deny)</strong></td></tr>
+    <tr><td><strong>Azure Firewall</strong></td><td>3-7</td><td>+ <strong>FQDN</strong>, FQDN tags, threat intel, TLS inspection (Premium)</td><td>Central hub</td></tr>
+    <tr><td><strong>WAF</strong></td><td>7</td><td>OWASP, bots, geo, rate limit</td><td>App Gateway / Front Door</td></tr>
+    <tr><td><strong>DDoS</strong></td><td>3-4</td><td>Volumetric</td><td>Public IPs</td></tr>
+    <tr><td><strong>PaaS firewall</strong></td><td>—</td><td>Allowed IPs / VNets; disable public access</td><td>Storage, SQL, Key Vault…</td></tr>
+    <tr><td><strong>JIT VM access</strong></td><td>—</td><td>Opens management ports for a limited time (Defender)</td><td>VMs</td></tr>
+  </tbody>
+</table>
+<h2>6. Private connectivity to PaaS: Private Endpoint vs Service Endpoint</h2>
+<table>
+  <colgroup>
+    <col style='width:28.49%'>
+    <col style='width:38.99%'>
+    <col style='width:32.52%'>
+  </colgroup>
+  <thead>
+    <tr><th></th><th>Private Endpoint</th><th>Service Endpoint</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Service IP</td><td><strong>Private</strong> in your VNet</td><td>Public (optimized route)</td></tr>
+    <tr><td>Reachable from on-prem (ER/VPN)</td><td>✓</td><td>✗</td></tr>
+    <tr><td>Reachable from peered VNets</td><td>✓</td><td>✗ (does not transit peering; each peered subnet enables its own)</td></tr>
+    <tr><td>Disable public endpoint</td><td>✓ possible</td><td>Service firewall restricts to subnet; <strong>SE Policies</strong> filter allowed Storage accounts</td></tr>
+    <tr><td>DNS</td><td>Private DNS zone required</td><td>None</td></tr>
+    <tr><td>Cost</td><td>Per endpoint + traffic</td><td>Free</td></tr>
+    <tr><td>Signal</td><td>"no public endpoint", "on-premises must access"</td><td>"restrict to VNet", minimal cost</td></tr>
+  </tbody>
+</table>
+<h2>7. Decision tree</h2>
+<pre>What do I need?
+├─ Manage VMs without a public IP ................... Bastion
+├─ Outbound Internet with a fixed IP ................ NAT Gateway
+├─ Protect public IPs from DDoS (few IPs) ........... DDoS IP Protection (many → Network Protection)
+├─ Filter by FQDN / central inspection .............. Azure Firewall (+ UDRs)
+├─ Inspect TLS / IDPS ............................... Azure Firewall Premium
+├─ PaaS without public endpoint, access from on-prem  Private Endpoint + Private DNS zone + disable public access
+├─ Expose my service privately to other tenants ..... Private Link Service
+├─ On-prem resolves Azure private names ............. DNS Private Resolver
+├─ NVA advertising routes dynamically ............... Route Server
+├─ On-prem sites to each other over ExpressRoute .... Global Reach
+├─ Encrypt ExpressRoute ............................. IPsec over ER / MACsec (Direct)
+├─ ER failover over the Internet .................... S2S VPN
+├─ See why a packet does not arrive ................. Network Watcher
+└─ Many VNets, connectivity at scale ................ Virtual Network Manager / Virtual WAN</pre>
+<h2>8. Signals → answer</h2>
+<table>
+  <colgroup>
+    <col style='width:56.26%'>
+    <col style='width:43.74%'>
+  </colgroup>
+  <thead>
+    <tr><th>Wording</th><th>Answer</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"RDP without exposing public IP"</td><td>Azure Bastion</td></tr>
+    <tr><td>"outbound IP must not change"</td><td>NAT Gateway</td></tr>
+    <tr><td>"encrypt traffic over ExpressRoute"</td><td>IPsec over ER (MACsec if ER Direct)</td></tr>
+    <tr><td>"connect two on-prem sites via ER"</td><td>Global Reach</td></tr>
+    <tr><td>"bypass the gateway for lower latency"</td><td>FastPath</td></tr>
+    <tr><td>"on-prem DNS must resolve Azure private endpoints"</td><td>DNS Private Resolver (inbound endpoint)</td></tr>
+    <tr><td>"NVA must exchange routes with BGP"</td><td>Route Server</td></tr>
+    <tr><td>"filter by FQDN between VNets"</td><td>Azure Firewall</td></tr>
+    <tr><td>"spoke must not learn on-prem routes"</td><td>Disable BGP route propagation</td></tr>
+    <tr><td>"packets allowed or denied"</td><td>IP flow verify / NSG diagnostics</td></tr>
+    <tr><td>"which route a VM uses"</td><td>Next hop</td></tr>
+    <tr><td>"30 VMs, avoid overlap with 172.16.0.0/16"</td><td>192.168.0.0/24</td></tr>
+    <tr><td>"our service consumed privately by customers"</td><td>Private Link Service</td></tr>
+  </tbody>
+</table>
+<h2>9. Mistakes to avoid</h2>
+<ol>
+  <li>Treating peering as transitive.</li>
+  <li>Service Endpoint when access from on-prem or no public IP is required.</li>
+  <li>Assuming ExpressRoute is encrypted.</li>
+  <li>NSG to filter by FQDN.</li>
+  <li>A single NVA without HA.</li>
+  <li>Forgetting the 5 reserved IPs and the minimum sizes of special subnets.</li>
+</ol>
+</body></html>

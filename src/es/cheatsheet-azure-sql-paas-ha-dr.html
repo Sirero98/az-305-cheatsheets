@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — Azure SQL (PaaS): HA y DR</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — Azure SQL (PaaS): HA y DR</h1>
+<p>Aplica a <strong>Azure SQL Database</strong> y <strong>Azure SQL Managed Instance</strong>. Azure administra el motor; tú eliges el mecanismo.</p>
+<h2>1. Los cuatro mecanismos en una tabla</h2>
+<table>
+  <colgroup>
+    <col style='width:16.12%'>
+    <col style='width:23.31%'>
+    <col style='width:17.84%'>
+    <col style='width:19.86%'>
+    <col style='width:22.88%'>
+  </colgroup>
+  <thead>
+    <tr><th></th><th>Zone-redundant HA</th><th>Active geo-replication</th><th>Auto-failover group</th><th>Geo-restore</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Protege contra</strong></td><td>Fallo de nodo / zona (data center)</td><td>Caída de región</td><td>Caída de región</td><td>Caída de región (solo datos)</td></tr>
+    <tr><td><strong>Alcance</strong></td><td>Dentro de la región</td><td>Entre regiones (o misma)</td><td>Entre regiones</td><td>Entre regiones</td></tr>
+    <tr><td><strong>Replicación</strong></td><td>Síncrona</td><td>Asíncrona</td><td>Asíncrona</td><td>Copia de backups</td></tr>
+    <tr><td><strong>RPO</strong></td><td><strong>0</strong></td><td>Segundos</td><td>Segundos</td><td>Hasta 1 hora</td></tr>
+    <tr><td><strong>RTO</strong></td><td>Segundos</td><td>Segundos-minutos</td><td>Segundos-minutos</td><td><strong>Horas</strong></td></tr>
+    <tr><td><strong>Failover</strong></td><td>Automático</td><td><strong>Manual</strong></td><td><strong>Automático</strong> (o manual)</td><td>Manual (restaurar)</td></tr>
+    <tr><td><strong>Cadena de conexión</strong></td><td>No cambia</td><td><strong>Cambia</strong> (otro servidor)</td><td><strong>No cambia</strong> (listener)</td><td>Cambia (servidor nuevo)</td></tr>
+    <tr><td><strong>Ámbito</strong></td><td>1 base de datos / MI</td><td>1 base de datos</td><td><strong>Varias BDs / MI completa</strong></td><td>1 base de datos / MI completa</td></tr>
+    <tr><td><strong>Secundarias legibles</strong></td><td>Sí en BC / Premium / Hyperscale HA</td><td>Hasta <strong>4</strong>, legibles</td><td><strong>Hasta 4</strong> (SQL DB) / <strong>1</strong> (MI), legibles ( .secondary )</td><td>No</td></tr>
+    <tr><td><strong>Managed Instance</strong></td><td>Sí</td><td><strong>No</strong></td><td><strong>Sí</strong> (único geo-DR cloud con réplica activa; <strong>MI Link</strong> para SQL 2022 híbrido)</td><td><strong>Sí</strong> (coste mínimo, RTO horas)</td></tr>
+    <tr><td><strong>Coste</strong></td><td>Incluido (Hyperscale: ≥1 réplica HA + ZRS)</td><td>Se paga cada secundaria</td><td>Secundaria pagada (MI: standby pasivo DR sin coste de licencia)</td><td>Solo backups GRS/GZRS</td></tr>
+  </tbody>
+</table>
+<h2>2. Zone-redundant HA (alta disponibilidad local)</h2>
+<ul>
+  <li>No es DR: réplicas dentro de la <strong>misma región</strong>, repartidas en availability zones (RPO = 0).</li>
+  <li><strong>General Purpose vCore zone-redundant:</strong> almacenamiento ZRS + cómputo reubicable. Resiste 1 zona (<strong>coste mínimo para caída de zona con RPO=0</strong> en vCore).</li>
+  <li><strong>Business Critical / Premium (DTU):</strong> Always On AG interno, <strong>primary + 3 secondaries síncronas</strong>, SSD local. Resiste <strong>2 zonas</strong> caídas. Réplica de lectura incluida.</li>
+  <li><strong>Hyperscale zone-redundant:</strong> exige <strong>≥1 réplica HA</strong> (hasta 4) + <strong>almacenamiento ZRS al crearla</strong>; hasta <strong>30 Named Replicas</strong> comparten page servers para escalar lecturas sin copiar datos.</li>
+  <li><strong>Standard (DTU) y Basic: no</strong> admiten zone redundancy.</li>
+  <li>Señales: "zone outage", "data center failure", "sin pérdida de datos", "minimize I/O latency".</li>
+</ul>
+<h2>3. Active geo-replication</h2>
+<ul>
+  <li>Crea hasta 4 <strong>secundarias legibles</strong> en la <strong>misma u otras regiones</strong>, replicación asíncrona continua.</li>
+  <li>El failover lo decides <strong>tú</strong> (o tu script). Al promocionar, la app debe apuntar al <strong>nuevo servidor lógico</strong>.</li>
+  <li>Solo <strong>Azure SQL Database</strong>, una BD por configuración.</li>
+  <li>Señales: "readable secondaries", "manual failover", "una sola base de datos", "distribuir lecturas por regiones".</li>
+  <li>Trampa: si el enunciado dice "sin intervención administrativa" → <strong>no</strong> es esta.</li>
+</ul>
+<h2>4. Auto-failover group</h2>
+<ul>
+  <li>Active geo-replication + automatización + abstracción de conexión; agrupa <strong>varias BDs de un servidor lógico</strong> (o una MI entera) para hacer failover <strong>juntas</strong>.</li>
+  <li>Dos <strong>listener endpoints</strong> fijos: .database.windows.net → lectura/escritura (primario actual) · .secondary.database.windows.net → solo lectura.</li>
+  <li><strong>Secundarias:</strong> <strong>SQL Database</strong> admite <strong>hasta 4 secundarias</strong> (misma o distintas regiones); <strong>Managed Instance</strong> admite <strong>1 secundaria en otra región</strong> (con standby DR pasivo sin coste de licencia).</li>
+  <li><strong>Trampa de política de failover:</strong> <strong>Customer-managed policy</strong> se recomienda para controlar <strong>RTO &lt; 1 h</strong>; la política automática <strong>Microsoft-managed</strong> impone <strong>gracePeriodWithDataLossHours ≥ 1 h</strong> mínimo antes de forzar failover con pérdida de datos.</li>
+  <li>Para <strong>Managed Instance</strong>, es el único <strong>geo-DR cloud de bajo RTO con réplica activa</strong> (MI también soporta <strong>Geo-restore</strong> para coste mínimo/RTO horas y <strong>MI Link</strong> para DR híbrido bidireccional con SQL Server 2022).</li>
+  <li>Señales: "automatic failover", "without administrative intervention", "sin modificar la app / connection string", "varias BDs deben hacer failover juntas", "Managed Instance DR de bajo RTO".</li>
+</ul>
+<h2>5. Geo-restore</h2>
+<ul>
+  <li>Backups automáticos (full semanal, diff 12-24 h, log 5-10 min) replicados mediante <strong>almacenamiento de backup GRS / RA-GRS / GZRS</strong> (<strong>no disponible si la redundancia de backup es LRS/ZRS</strong> por residencia de datos). <strong>LTR (Long-Term Retention)</strong> conserva backups hasta <strong>10 años</strong>.</li>
+  <li>Soportado tanto en <strong>Azure SQL Database como en Managed Instance</strong>: restaura una BD/MI nueva en otra región desde el último backup geo-replicado.</li>
+  <li>Barato, pero <strong>RTO de horas</strong> y <strong>RPO de hasta 1 h</strong>.</li>
+  <li>Señales: "minimize costs", "recover the data", tolera horas de downtime.</li>
+  <li>Trampa: nunca es la respuesta a "minimize downtime", y falla si el backup está en LRS/ZRS.</li>
+</ul>
+<h2>6. Firewall, usuarios y failover groups (detalle de examen)</h2>
+<ul>
+  <li>Reglas de firewall <strong>a nivel de base de datos</strong> ( sp_set_database_firewall_rule ) → <strong>viajan con la réplica</strong> en el failover; las reglas <strong>a nivel de servidor</strong> <strong>no</strong> se replican.</li>
+  <li><strong>Contained DB users / usuarios Entra ID</strong> → <strong>viajan con la BD</strong> en el failover (a diferencia de los logins SQL tradicionales en master, que deben recrearse con el mismo SID en el servidor secundario).</li>
+  <li>Síntoma "una BD conecta tras el failover y otra da error de firewall/login" → reglas a nivel de servidor o logins no contenidos.</li>
+</ul>
+<h2>7. Cómo se combinan (diseño típico misión crítica)</h2>
+<pre>Business Critical zone-redundant  (HA local, RPO 0, automático)
+        +
+Auto-failover group a otra región  (DR, RPO segundos, automático)
+        +
+Backups automáticos                (última red: corrupción / borrado, que la replicación NO protege)</pre>
+<h2>8. Árbol de decisión</h2>
+<pre>¿Qué debe sobrevivir?
+├─ Nodo / zona ..................... Zone-redundant (GP vCore coste mín. · Hyperscale ≥1 réplica HA + ZRS · BC / Premium latencia mín.)
+├─ Región, control manual, lecturas . Active geo-replication (SQL DB, hasta 4 secundarias)
+├─ Región, automático, app intacta . Auto-failover group (Customer-managed si RTO &lt; 1 h; Microsoft-managed gracia ≥ 1 h)
+├─ Región, solo datos, coste mínimo . Geo-restore (SQL DB y MI; requiere backups GRS/GZRS)
+└─ Geo-DR en Managed Instance ...... Failover group (bajo RTO, 1 secundaria) · Geo-restore (coste mín., horas) · MI Link (SQL 2022 híbrido)</pre>
+<h2>9. Señales → respuesta</h2>
+<table>
+  <colgroup>
+    <col style='width:59.86%'>
+    <col style='width:40.14%'>
+  </colgroup>
+  <thead>
+    <tr><th>Enunciado</th><th>Respuesta</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"zone outage" + "no data loss"</td><td>Zone-redundant (GP vCore coste mín.; Premium si DTU; BC si latencia mín.)</td></tr>
+    <tr><td>"readable secondaries in multiple regions"</td><td>Active geo-replication (o Failover group, hasta 4 en SQL DB)</td></tr>
+    <tr><td>"manual failover"</td><td>Active geo-replication</td></tr>
+    <tr><td>"automatic failover" / "without admin intervention"</td><td>Auto-failover group</td></tr>
+    <tr><td>"connection string must not change" / "minimize changes to the app"</td><td>Auto-failover group</td></tr>
+    <tr><td>"multiple databases fail over together"</td><td>Auto-failover group</td></tr>
+    <tr><td>"Managed Instance" + DR regional de bajo RTO</td><td>Auto-failover group (Geo-restore si coste mín./horas; MI Link si SQL 2022 híbrido)</td></tr>
+    <tr><td>"minimize costs" + tolera horas</td><td>Geo-restore (requiere almacenamiento de backup GRS/GZRS)</td></tr>
+    <tr><td>"restore to another region"</td><td>Geo-restore</td></tr>
+  </tbody>
+</table>
+<h2>10. Errores a evitar</h2>
+<ol>
+  <li>Creer que active geo-replication hace failover automático → <strong>no</strong>, eso es failover group.</li>
+  <li>Elegir geo-restore cuando piden minimizar downtime → RTO de horas.</li>
+  <li>Elegir Standard (DTU) para zone redundancy → <strong>no la soporta</strong>.</li>
+  <li>Elegir active geo-replication para Managed Instance → <strong>no existe</strong> en MI.</li>
+</ol>
+</body></html>
