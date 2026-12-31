@@ -4,7 +4,7 @@
 Features:
 - Validates EN <-> ES structural parity (--verify-only for CI).
 - Renders clean A4 PDFs from src/{en,es}/*.html using headless Chrome/Chromium.
-- Adds running footers (topic, CC BY 4.0 repo attribution, Page X of N).
+- Adds running footers (topic, CC BY-NC 4.0 repo attribution, Page X of N).
 - Generates a Cover + Interactive Clickable Table of Contents grouped by the
   4 official AZ-305 exam domains for the complete PDFs.
 - Injects 2-level hierarchical PDF Bookmarks/Outlines and [↑ TOC] back-links.
@@ -232,7 +232,7 @@ def stamp_footer(page, left_text: str, right_text: str):
     shape.commit()
 
     color = (0.40, 0.45, 0.53)
-    center_text = "github.com/Sirero98/az-305-cheatsheets · CC BY 4.0"
+    center_text = "github.com/Sirero98/az-305-cheatsheets · CC BY-NC 4.0"
     page.insert_text(fitz.Point(36.75, y_text), left_text, fontsize=6.0, fontname="helv", color=color)
     cw = fitz.get_text_length(center_text, fontname="helv", fontsize=6.0)
     page.insert_text(fitz.Point((w - cw) / 2.0, y_text), center_text, fontsize=6.0, fontname="helv", color=color)

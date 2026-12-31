@@ -5,7 +5,7 @@
 ![Languages](https://img.shields.io/badge/languages-EN%20%7C%20ES-success)
 ![PDFs](https://img.shields.io/badge/PDFs-40-informational)
 ![Anki](https://img.shields.io/badge/Anki%20Flashcards-349%20EN%20%7C%20349%20ES-blueviolet)
-![License](https://img.shields.io/badge/license-CC%20BY%204.0-lightgrey)
+![License](https://img.shields.io/badge/license-CC%20BY--NC%204.0-lightgrey)
 
 > 🇬🇧 English below · 🇪🇸 [Versión en español](#-español)
 
@@ -125,4 +125,5 @@ This is **unofficial** community study material, not affiliated with or endorsed
 
 ### License / Licencia
 
-[CC BY 4.0](LICENSE). You are free to share and adapt this material for any purpose, even commercially, as long as you provide attribution.
+- 🇬🇧 **[CC BY-NC 4.0](LICENSE)** — You are free to copy, redistribute, and adapt this material for any **non-commercial** purpose, as long as you give credit. Commercial use is not permitted.
+- 🇪🇸 **[CC BY-NC 4.0](LICENSE)** — Puedes copiar, redistribuir y adaptar libremente este material para cualquier uso **no comercial**, siempre que cites la fuente. No está permitido su uso con fines comerciales.
