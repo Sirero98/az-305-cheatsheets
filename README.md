@@ -50,7 +50,7 @@ Available in **English** and **Spanish**.
 | ★ | Azure SQL (PaaS): high availability and DR | [EN](en/cheatsheet-azure-sql-paas-ha-dr.pdf) | [ES](es/cheatsheet-azure-sql-paas-ha-dr.pdf) |
 | ★ | SQL Server on VMs (IaaS): Always On, DR and migration | [EN](en/cheatsheet-sql-server-vm-alwayson.pdf) | [ES](es/cheatsheet-sql-server-vm-alwayson.pdf) |
 
-**📘 Everything in one PDF:** [English (49 pages)](en/AZ-305-cheatsheets-complete-EN.pdf) · [Español (49 págs.)](es/AZ-305-cheatsheets-completo.pdf)
+**📘 Everything in one PDF:** [English (48 pages)](en/AZ-305-cheatsheets-complete-EN.pdf) · [Español (48 págs.)](es/AZ-305-cheatsheets-completo.pdf)
 
 ### Repository layout
 
@@ -109,7 +109,7 @@ Apuntes en formato **cheatsheet** para preparar el examen **AZ-305**. Cada tema 
 | ★ | Azure SQL (PaaS): alta disponibilidad y DR | [ES](es/cheatsheet-azure-sql-paas-ha-dr.pdf) | [EN](en/cheatsheet-azure-sql-paas-ha-dr.pdf) |
 | ★ | SQL Server en VMs (IaaS): Always On, DR y migración | [ES](es/cheatsheet-sql-server-vm-alwayson.pdf) | [EN](en/cheatsheet-sql-server-vm-alwayson.pdf) |
 
-**📘 Todo en un PDF:** [Español (49 págs.)](es/AZ-305-cheatsheets-completo.pdf) · [English (49 pages)](en/AZ-305-cheatsheets-complete-EN.pdf)
+**📘 Todo en un PDF:** [Español (48 págs.)](es/AZ-305-cheatsheets-completo.pdf) · [English (48 pages)](en/AZ-305-cheatsheets-complete-EN.pdf)
 
 ### Estructura del repositorio
 
