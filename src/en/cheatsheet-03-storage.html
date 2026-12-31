@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — 03 · Azure Storage complete</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — 03 · Azure Storage complete</h1>
+<h2>1. Redundancy: copies and what it protects against</h2>
+<table>
+  <colgroup>
+    <col style='width:9.21%'>
+    <col style='width:7.34%'>
+    <col style='width:35.83%'>
+    <col style='width:28.06%'>
+    <col style='width:19.57%'>
+  </colgroup>
+  <thead>
+    <tr><th>Type</th><th>Copies</th><th>Where</th><th>Protects against</th><th>Read from secondary</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>LRS</strong></td><td>3</td><td>1 datacenter</td><td>Disk / node failure</td><td>—</td></tr>
+    <tr><td><strong>ZRS</strong></td><td>3</td><td>3 zones (same region)</td><td>Failure of <strong>one datacenter / zone</strong></td><td>—</td></tr>
+    <tr><td><strong>GRS</strong></td><td>6</td><td>3 LRS primary + 3 LRS paired region (async)</td><td><strong>Region</strong> failure</td><td>✗</td></tr>
+    <tr><td><strong>RA-GRS</strong></td><td>6</td><td>same as GRS</td><td>Region failure</td><td>✓ -secondary endpoint</td></tr>
+    <tr><td><strong>GZRS</strong></td><td>6</td><td>3 ZRS primary + 3 LRS secondary</td><td>Zone <strong>and</strong> region</td><td>✗</td></tr>
+    <tr><td><strong>RA-GZRS</strong></td><td>6</td><td>same as GZRS</td><td>Zone and region</td><td>✓</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>"datacenter failure" → <strong>ZRS</strong> is enough. "region failure" / "maximize resiliency" → <strong>GRS / GZRS</strong>.</li>
+  <li>"replicates" ≠ "read from replica": if reading from the secondary is not required, <strong>GRS</strong> (cheaper than RA-GRS).</li>
+  <li><strong>Premium (SSD) only supports LRS and ZRS.</strong> Never GRS.</li>
+</ul>
+<h2>2. Account failover cycle (customer-managed)</h2>
+<pre>Unplanned failover (region outage):
+   GRS/RA-GRS → Initiate failover (secondary becomes primary; endpoint unchanged)
+   → Account converts to LRS (potential data loss per Last Sync Time)
+   → Reconfigure GRS/GZRS → Failback once re-replication completes
+Planned failover (DR drill, both regions healthy):
+   → Zero data loss; account stays GRS/GZRS automatically (ready to fail back)</pre>
+<p>Exam sequence (unplanned): <strong>4 (GRS before) → 2 (failover) → 1 (GRS after)</strong>. ZRS never appears.</p>
+<h2>3. Account types</h2>
+<table>
+  <colgroup>
+    <col style='width:22.73%'>
+    <col style='width:10.65%'>
+    <col style='width:17.55%'>
+    <col style='width:15.54%'>
+    <col style='width:9.64%'>
+    <col style='width:23.88%'>
+  </colgroup>
+  <thead>
+    <tr><th>Type</th><th>Performance</th><th>Services</th><th>Hot/Cool/Cold/Archive tiers</th><th>Redundancy</th><th>When</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>General-purpose v2 (StorageV2)</strong></td><td>Standard (HDD)</td><td>Blob, Files, Queue, Table, ADLS Gen2</td><td>✓</td><td>All</td><td><strong>Default</strong> for everything new</td></tr>
+    <tr><td><strong>General-purpose v1</strong></td><td>Standard</td><td>Blob, Files, Queue, Table</td><td>✗</td><td>Limited</td><td>Legacy; distractor</td></tr>
+    <tr><td><strong>Blob Storage (legacy)</strong></td><td>Standard</td><td>Blobs only</td><td>✓</td><td>All</td><td>Legacy; StorageV2 replaces it</td></tr>
+    <tr><td><strong>BlockBlobStorage (Premium block blobs)</strong></td><td><strong>Premium SSD</strong></td><td>Block / append blobs</td><td>✗ (single tier)</td><td><strong>LRS / ZRS</strong></td><td>Maximum transactions and minimum latency on blobs</td></tr>
+    <tr><td><strong>Premium page blobs</strong></td><td>Premium</td><td>Page blobs</td><td>✗</td><td>LRS / ZRS</td><td>Unmanaged VM disks</td></tr>
+    <tr><td><strong>Premium file shares (FileStorage)</strong></td><td>Premium</td><td>Azure Files (SMB/NFS)</td><td>✗</td><td>LRS / ZRS</td><td>High-performance file shares</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>GPv1 + Premium</strong> does not exist (invalid option).</li>
+  <li><strong>Data Lake Storage Gen2</strong> = StorageV2 (or Premium block blob) with <strong>hierarchical namespace</strong>: ABFS/Hadoop driver, <strong>POSIX ACLs</strong> per folder and file, real directories.</li>
+  <li>"Hadoop", "HDFS", "POSIX ACL" → GPv2 with hierarchical namespace.</li>
+</ul>
+<h2>4. Blob access tiers</h2>
+<table>
+  <colgroup>
+    <col style='width:7.19%'>
+    <col style='width:10.94%'>
+    <col style='width:10.22%'>
+    <col style='width:25.18%'>
+    <col style='width:15.83%'>
+    <col style='width:30.65%'>
+  </colgroup>
+  <thead>
+    <tr><th>Tier</th><th>Storage cost</th><th>Access cost</th><th>Read latency</th><th>Minimum retention</th><th>Use</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Hot</strong></td><td>High</td><td>Low</td><td>ms</td><td>—</td><td>Frequent access, active uploads/downloads</td></tr>
+    <tr><td><strong>Cool</strong></td><td>Medium</td><td>Medium</td><td>ms</td><td>30 days</td><td>Infrequent access, immediate access</td></tr>
+    <tr><td><strong>Cold</strong></td><td>Low</td><td>High</td><td>ms</td><td>90 days</td><td>Very infrequent, immediate access</td></tr>
+    <tr><td><strong>Archive</strong></td><td>Minimum</td><td>Maximum</td><td><strong>Hours (rehydration, up to 15 h)</strong></td><td>180 days</td><td>Almost never; can wait</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>"available within 24 hours" / "rarely accessed" + "minimize cost" → <strong>Archive</strong> (blobs only, GPv2 / Blob Storage; not Files, not GPv1).</li>
+  <li>"optimized for uploads/downloads" + "lowest cost" → <strong>Hot</strong> on Standard (the saving comes from Standard vs Premium, not from Cool).</li>
+  <li>The account's <strong>default tier</strong> does not matter if each blob is explicitly set to Archive.</li>
+  <li><strong>Lifecycle management</strong> moves blobs between tiers and deletes them by age rules.</li>
+</ul>
+<h2>5. Data protection on blobs</h2>
+<table>
+  <colgroup>
+    <col style='width:21.15%'>
+    <col style='width:32.95%'>
+    <col style='width:19.28%'>
+    <col style='width:26.62%'>
+  </colgroup>
+  <thead>
+    <tr><th>Feature</th><th>What it does</th><th>Time direction</th><th>Prerequisites</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Soft delete</strong> (blob / container)</td><td>Keeps deleted items for N days</td><td>Recover what was deleted</td><td>—</td></tr>
+    <tr><td><strong>Versioning</strong></td><td>Saves every version on overwrite</td><td>Recover previous versions</td><td>—</td></tr>
+    <tr><td><strong>Change feed</strong></td><td>Ordered, immutable log of all changes</td><td>Know what changed and when</td><td>—</td></tr>
+    <tr><td><strong>Point-in-time restore</strong></td><td>Return block blobs to a past timestamp (<strong>Standard GPv2 block blobs only</strong>)</td><td>Go back</td><td><strong>Versioning + soft delete + change feed</strong></td></tr>
+    <tr><td><strong>Immutable storage (WORM)</strong></td><td>Prevents modifying / deleting during retention</td><td>Prevent changes going forward</td><td>Container-level: none · Version-level: <strong>versioning</strong> (blocks PITR)</td></tr>
+    <tr><td><strong>Object replication</strong></td><td>Async copy of blobs across accounts (<strong>Standard GPv2 &amp; Premium BlockBlobStorage</strong> cross-region DR)</td><td>Replicate going forward</td><td>Versioning + change feed (on source; versioning on dest)</td></tr>
+    <tr><td><strong>Resource lock (CanNotDelete)</strong></td><td>Prevents deleting the resource (account), not the blobs</td><td>ARM resource protection</td><td>—</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Immutable: time-based retention</strong> (X years; <strong>Locked</strong> for regulatory, Unlocked can be shortened) and <strong>legal hold</strong> (until removed). "new data can be written, modification prevented for 3 years" → time-based retention.</li>
+  <li>Version-level WORM and PITR are incompatible on the same container; PITR works only on Standard GPv2 block blobs.</li>
+</ul>
+<h2>6. Access and security</h2>
+<table>
+  <colgroup>
+    <col style='width:27.48%'>
+    <col style='width:37.7%'>
+    <col style='width:34.82%'>
+  </colgroup>
+  <thead>
+    <tr><th>Mechanism</th><th>What it is</th><th>When</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Account keys</strong></td><td>Two master keys</td><td>Avoid; rotate; never in clients</td></tr>
+    <tr><td><strong>SAS</strong> (account / service / user delegation)</td><td>Token with permissions, expiry, IP</td><td>Temporary client access; <strong>Stored Access Policy</strong> revokes <strong>Service SAS</strong> (User Delegation SAS revoked via user delegation key / RBAC)</td></tr>
+    <tr><td><strong>Entra ID RBAC + ABAC</strong> (Storage Blob Data Reader/Contributor)</td><td>Data-plane roles + <strong>ABAC conditions on blob index tags</strong> (avoids 4,000 role assignment limit)</td><td>Preferred for apps with managed identity and fine-grained tag-based access</td></tr>
+    <tr><td><strong>Private Endpoint</strong></td><td>Private IP in the VNet + Private DNS zone (disable public access separately)</td><td>"no public endpoint", access from on-prem via ExpressRoute/VPN</td></tr>
+    <tr><td><strong>Service endpoint</strong></td><td>The subnet reaches the service over the Microsoft network; the service keeps a public IP</td><td>When a private IP is not required</td></tr>
+    <tr><td><strong>Account firewall</strong></td><td>Allowed IPs / VNets</td><td>Complement</td></tr>
+    <tr><td><strong>SSE + Encryption Scopes</strong></td><td>At-rest encryption; <strong>PMK</strong> or <strong>CMK</strong> in Key Vault (System/User-Assigned MI) + <strong>Encryption Scopes</strong> per container/blob</td><td>"manage own keys" / multi-tenant key isolation → CMK + Encryption Scopes</td></tr>
+    <tr><td><strong>Secure transfer required</strong></td><td>Forces HTTPS</td><td>Encryption in transit</td></tr>
+  </tbody>
+</table>
+<h2>7. Azure Files, File Sync and Azure NetApp Files</h2>
+<ul>
+  <li><strong>Azure Files:</strong> up to <strong>100 TiB</strong> (<strong>256 TiB</strong> Provisioned v2); tiers Premium, Transaction Optimized, Hot, Cool (<strong>no Archive</strong>, <strong>no RA-GRS secondary reads</strong>). <strong>SMB</strong> supports on-prem AD DS / Entra DS / Entra Kerberos + SMB Multichannel (SSD). <strong>NFSv4.1 only</strong> requires Premium SSD (FileStorage, LRS/ZRS), <strong>no AD/Kerberos auth</strong> (UID/GID + Private Endpoint/VNet required).</li>
+  <li><strong>Azure File Sync:</strong> local cache on Windows Server + cloud tiering; multi-site sync (<strong>≠ backup</strong>: use Azure Backup for file shares).</li>
+  <li><strong>Azure NetApp Files (ANF):</strong> dedicated first-party enterprise NAS (Account → Capacity Pool → Volumes in delegated subnet); tiers <strong>Standard / Premium / Ultra / Flexible</strong> (dynamic hot tier change); <strong>sub-ms latency</strong> for <strong>SAP HANA / Oracle / HPC / EDA / FSLogix at scale</strong>; <strong>NFSv3, NFSv4.1 (with Kerberos encryption), SMBv3 &amp; Dual-Protocol</strong>; Cross-Region &amp; Cross-Zone Replication (CRR/CZR).</li>
+</ul>
+<h2>8. Bulk transfer</h2>
+<table>
+  <colgroup>
+    <col style='width:26.47%'>
+    <col style='width:45.47%'>
+    <col style='width:28.06%'>
+  </colgroup>
+  <thead>
+    <tr><th>Tool</th><th>Mechanism</th><th>When</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>AzCopy</strong></td><td>Copy over the network</td><td>Moderate volumes, scripting</td></tr>
+    <tr><td><strong>Azure Storage Mover</strong></td><td>Managed hybrid online migration + incremental delta sync from SMB/NFS NAS to Azure Files or Blob, preserving ACLs</td><td>Online NAS migration at scale with minimal cutover</td></tr>
+    <tr><td><strong>Import/Export</strong></td><td>You ship <strong>your own disks</strong> encrypted with BitLocker</td><td>TB with little bandwidth, own hardware</td></tr>
+    <tr><td><strong>Data Box</strong> (Disk / Data Box 120–525 TB; Heavy retired)</td><td><strong>Microsoft ships a rugged appliance</strong></td><td>Tens to hundreds of TB offline</td></tr>
+    <tr><td><strong>Data Box Gateway</strong></td><td>Virtual appliance that sends to Azure continuously</td><td>Continuous transfer from on-prem</td></tr>
+    <tr><td><strong>Fabric External Data Sharing</strong> (legacy: Data Share, retiring Nov 2029)</td><td>Share in-place / snapshot data with <strong>another organization</strong> in a governed way</td><td>External partner, another tenant</td></tr>
+  </tbody>
+</table>
+<h2>9. Decision tree (account + redundancy + tier)</h2>
+<pre>Maximum performance / minimum latency on blobs?
+├─ Yes → BlockBlobStorage Premium → ZRS (datacenter) or LRS redundancy (Object Replication for cross-region DR)
+└─ No → StorageV2 Standard
+        ├─ Maximum resiliency → GRS / RA-GRS (RA only if reading is required)
+        ├─ Datacenter only → ZRS
+        ├─ Hadoop / POSIX → hierarchical namespace (ADLS Gen2)
+        └─ Tier: frequent → Hot · ≥30d immediate → Cool · ≥90d immediate (ms) → Cold · ≥180d (hours) → Archive</pre>
+<h2>10. Signals → answer</h2>
+<table>
+  <colgroup>
+    <col style='width:60.86%'>
+    <col style='width:39.14%'>
+  </colgroup>
+  <thead>
+    <tr><th>Wording</th><th>Answer</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"highest transaction rate, lowest latency"</td><td>BlockBlobStorage Premium + ZRS</td></tr>
+    <tr><td>"lowest cost per GB" + "uploads/downloads"</td><td>GPv2 Standard Hot</td></tr>
+    <tr><td>"maximize data resiliency"</td><td>StorageV2 + RA-GRS (never Premium)</td></tr>
+    <tr><td>"available within 24 hours"</td><td>Archive</td></tr>
+    <tr><td>"prevent modification for N years"</td><td>Immutable, time-based retention (Locked)</td></tr>
+    <tr><td>"point-in-time restore" (versioning and soft delete already enabled)</td><td>Change feed</td></tr>
+    <tr><td>"fail over and fail back"</td><td>GRS before → failover → GRS after</td></tr>
+    <tr><td>"Hadoop-compatible", "POSIX ACLs"</td><td>GPv2 + hierarchical namespace</td></tr>
+    <tr><td>"REST" + "20 independent tables" + "second region" + "min cost"</td><td>Table Storage + GRS</td></tr>
+    <tr><td>"public endpoint must be prevented"</td><td>Private Endpoint + disable public network access</td></tr>
+    <tr><td>"manage own encryption keys"</td><td>SSE with CMK (Key Vault)</td></tr>
+    <tr><td>"SAP HANA / Oracle / HPC", "sub-ms NAS", "NFSv3 or NFSv4.1 Kerberos", "dual-protocol"</td><td>Azure NetApp Files (ANF)</td></tr>
+    <tr><td>"ship physical disks", "own hardware"</td><td>Import/Export</td></tr>
+    <tr><td>"share snapshots / lake data with partner company"</td><td>Fabric External Data Sharing (legacy: Data Share)</td></tr>
+  </tbody>
+</table>
+<h2>11. Mistakes to avoid</h2>
+<ol>
+  <li>Premium + GRS → does not exist (use Object Replication on BlockBlobStorage or ANF CRR).</li>
+  <li>RA-GRS when nobody asks to read from the secondary (or on Azure Files, which lacks RA-GRS reads) → GRS is cheaper.</li>
+  <li>Archive on Azure Files or on GPv1 → does not exist.</li>
+  <li>Cool for "optimized for uploads/downloads" → penalizes transactions; Hot.</li>
+  <li>Forgetting that <strong>unplanned</strong> failover converts the account to LRS (while <strong>planned</strong> failover keeps GRS/GZRS with 0 data loss).</li>
+  <li>Confusing Data Box (Microsoft's device) with Import/Export (your own disks), or assuming Azure Files NFS supports AD/Kerberos (use ANF).</li>
+</ol>
+</body></html>

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — 00 · Exam Strategy, CAF Landing Zones, WAF &amp; Design Patterns</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — 00 · Exam Strategy, CAF Landing Zones, WAF &amp; Design Patterns</h1>
+<h2>1. Exam Blueprint &amp; In-Exam Microsoft Learn Strategy</h2>
+<table>
+  <colgroup>
+    <col style='width:42.0%'>
+    <col style='width:14.0%'>
+    <col style='width:44.0%'>
+  </colgroup>
+  <thead>
+    <tr><th>Official AZ-305 Domain</th><th>Weight</th><th>Core Focus Areas</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Design identity, governance, and monitoring</strong></td><td>25–30 %</td><td>Entra ID, RBAC/Policy, Management Groups, Defender, Monitor/Sentinel, Key Vault</td></tr>
+    <tr><td><strong>Design data storage solutions</strong></td><td>20–25 %</td><td>Storage accounts, Azure SQL (DB/MI/VM), Cosmos DB, Fabric/Synapse/Databricks</td></tr>
+    <tr><td><strong>Design business continuity solutions</strong></td><td>15–20 %</td><td>RTO/RPO, Availability Zones, Azure Backup, Site Recovery, multi-region HA/DR</td></tr>
+    <tr><td><strong>Design infrastructure solutions</strong></td><td>30–35 %</td><td>Compute/AKS/App Service, Hub-Spoke/vWAN, LBs/Front Door, Private Link, Messaging</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Passing score &amp; time tactics:</strong> <strong>700 / 1000</strong> (~45–60 questions, 100 min exam time). Target ~1.5 min per standalone question so you keep 20+ min for Case Studies and flagged lookups.</li>
+  <li><strong>Built-in Microsoft Learn tab (Pearson VUE):</strong> the exam clock <strong>does NOT stop</strong>; there is no Google, no Q&amp;A/GitHub, and no cross-page <code>Ctrl+F</code>. Answer from architecture fundamentals first, <strong>flag</strong> edge cases, and open Learn <strong>only on a second pass</strong> to verify exact SKU limits, comparison tables, or built-in Policy effects.</li>
+  <li><strong>Case Studies &amp; Non-returnable series:</strong> on Case Studies, read the <strong>question first</strong> before scanning the 5 tabs (Technical/Security requirements hold the decisive constraint). Watch out for <strong>Yes/No scenario series</strong> — once submitted you <strong>cannot go back</strong>; verify every single requirement is met.</li>
+</ul>
+<h2>2. Microsoft "Secret Code" Wording Translator</h2>
+<table>
+  <colgroup>
+    <col style='width:38.0%'>
+    <col style='width:62.0%'>
+  </colgroup>
+  <thead>
+    <tr><th>Exam Phrase</th><th>Architectural Translation</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"minimize administrative effort / operational overhead"</td><td><strong>PaaS / Serverless</strong> (App Service, Functions Flex, Container Apps, SQL DB), <strong>Managed Identity</strong> (zero secret rotation), <strong>Automatic Tuning</strong>. Rule out VMs unless OS/COM access is mandated.</td></tr>
+    <tr><td>"minimize costs"</td><td>Pick the <strong>cheapest tier that satisfies 100 % of technical, network, and SLA constraints</strong> (never break VNet isolation, RPO, or zone redundancy just for a cheaper SKU).</td></tr>
+    <tr><td>"without modifying the application / connection string"</td><td><strong>SQL Failover Group</strong> (stable read/write listener), <strong>Private Endpoint + Private DNS</strong> (<code>privatelink.*</code> keeps canonical FQDN), <strong>APIM</strong> facade, or <strong>Entra Application Proxy</strong>.</td></tr>
+    <tr><td>"prevent even administrators / Owners from deleting or modifying"</td><td><strong>Immutable Blob Storage</strong> (WORM time-based retention in <em>Locked</em> state / legal hold), <strong>Key Vault Purge Protection</strong>, <strong>Backup Immutable Vault + Resource Guard (MUA)</strong>.</td></tr>
+    <tr><td>"no guest accounts allowed"</td><td><strong>Azure Lighthouse</strong> (delegated cross-tenant RBAC/Policy management) or <strong>APIM <code>validate-jwt</code></strong> (external OAuth IdP) — <strong>never Entra B2B</strong>.</td></tr>
+  </tbody>
+</table>
+<h2>3. Cloud Adoption Framework (CAF) — Enterprise-Scale Azure Landing Zones</h2>
+<pre>Tenant Root Group (NEVER assign policies or deploy workloads directly here)
+└── Intermediate Root Management Group (e.g., Contoso)
+    ├── Platform
+    │   ├── Identity       (Domain Controllers, Entra Connect, shared Key Vaults)
+    │   ├── Management     (Central Log Analytics, Microsoft Sentinel, Automation, Update Manager)
+    │   └── Connectivity   (Virtual WAN / Hub VNet, ExpressRoute/VPN, Azure Firewall, Private DNS Zones)
+    ├── Landing Zones      (Workload subscriptions vended per business unit / environment)
+    │   ├── Corp           (Internal/hybrid apps: VNet-peered to Hub, Private Endpoints, policy denies public IPs)
+    │   └── Online         (Internet-facing apps: Front Door / WAF ingress, no direct hybrid Corp routing)
+    ├── Sandbox            (Developer experimentation: strict budgets, isolated from Corp networks)
+    └── Decommissioned     (Cancelled/retired subscriptions awaiting deletion under Deny-all policies)</pre>
+<ul>
+  <li><strong>Subscription democratization (Subscription vending):</strong> treat the <strong>subscription</strong> as the primary unit of scale, quota boundary, billing, and blast-radius isolation — spin up new subscriptions automatically via IaC + Policy rather than cramming everything into one giant subscription.</li>
+  <li><strong>Policy-driven governance:</strong> enforce guardrails at MG level (<code>Deny</code> unapproved regions or public IPs in <code>Corp</code>; <code>DeployIfNotExists</code> to auto-wire Diagnostic Settings, AMA, and central Private DNS records).</li>
+</ul>
+<h2>4. Azure Well-Architected Framework (WAF) — The 5 Pillars</h2>
+<table>
+  <colgroup>
+    <col style='width:20.0%'>
+    <col style='width:80.0%'>
+  </colgroup>
+  <thead>
+    <tr><th>WAF Pillar</th><th>Design Mechanisms &amp; Azure Services</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Reliability</strong></td><td>Explicit RTO/RPO targets, Availability Zones (99.99 %), multi-region active-active/passive, health probes, self-healing retries, fault injection with <strong>Azure Chaos Studio</strong>.</td></tr>
+    <tr><td><strong>Security</strong></td><td>Zero Trust (verify explicitly, least privilege, assume breach), Entra ID + Conditional Access + PIM, Managed Identities, CMK in Key Vault, Private Link, Defender for Cloud &amp; Sentinel.</td></tr>
+    <tr><td><strong>Cost Optimization</strong></td><td>Advisor right-sizing, <strong>Reservations</strong> (1/3 yr fixed VM/DB) vs <strong>Savings Plans</strong> (flexible compute across families/regions), Spot VMs, scale-to-zero serverless, Blob lifecycle tiering.</td></tr>
+    <tr><td><strong>Operational Excellence</strong></td><td>Declarative IaC (<strong>Bicep, Deployment Stacks, Terraform</strong>), CI/CD with OIDC workload federation, safe progressive rollouts (deployment slots, blue-green/canary), App Insights / Monitor.</td></tr>
+    <tr><td><strong>Performance Efficiency</strong></td><td>Horizontal autoscale (VMSS, KEDA, HPA), in-memory &amp; edge caching (<strong>Azure Managed Redis</strong>, Front Door CDN), data partitioning/sharding, async queue decoupling.</td></tr>
+  </tbody>
+</table>
+<h2>5. High-Frequency Cloud Design Patterns in AZ-305</h2>
+<table>
+  <colgroup>
+    <col style='width:22.0%'>
+    <col style='width:48.0%'>
+    <col style='width:30.0%'>
+  </colgroup>
+  <thead>
+    <tr><th>Pattern</th><th>How It Works in Azure</th><th>Exam Signal</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Valet Key</strong></td><td>Backend issues a short-lived, least-privilege <strong>Storage User Delegation SAS</strong> so clients upload/download directly to Blob Storage, bypassing compute.</td><td>"upload large files without saturating web servers"</td></tr>
+    <tr><td><strong>Queue-Based Load Leveling</strong></td><td><strong>Queue Storage / Service Bus</strong> buffers bursty producer traffic so downstream workers/DBs process at a sustainable pace without throttling.</td><td>"sudden traffic spikes overwhelm SQL database"</td></tr>
+    <tr><td><strong>Competing Consumers</strong></td><td>Multiple stateless workers pull concurrently from one queue to scale throughput (use <strong>Service Bus Sessions</strong> if strict FIFO per group is needed).</td><td>"process queued jobs faster in parallel"</td></tr>
+    <tr><td><strong>Cache-Aside</strong></td><td>App reads <strong>Azure Managed Redis</strong> first; on miss, queries DB, populates cache with TTL, and invalidates on updates.</td><td>"reduce read latency &amp; DB RU/DTU load"</td></tr>
+    <tr><td><strong>Circuit Breaker &amp; Retry</strong></td><td><strong>Retry</strong> applies exponential backoff for transient 429/503s; <strong>Circuit Breaker</strong> trips open to fail fast when a downstream service stays unhealthy.</td><td>"prevent cascading failures / thread exhaustion"</td></tr>
+    <tr><td><strong>Strangler Fig</strong></td><td><strong>APIM or Front Door</strong> fronts a legacy monolith and incrementally routes migrated endpoints to new microservices until cutover completes.</td><td>"gradually modernize monolith with zero URL changes"</td></tr>
+    <tr><td><strong>CQRS &amp; Materialized View</strong></td><td>Separates write model from read model (e.g., SQL Read Scale-Out replicas, or <strong>Cosmos DB Change Feed</strong> building pre-joined read views).</td><td>"heavy asymmetric read/write query shapes"</td></tr>
+  </tbody>
+</table>
+<h2>6. Signals → answer</h2>
+<table>
+  <colgroup>
+    <col style='width:60.0%'>
+    <col style='width:40.0%'>
+  </colgroup>
+  <thead>
+    <tr><th>Wording</th><th>Answer</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"hybrid internal workloads, no public IP allowed by governance"</td><td>CAF <code>Corp</code> Landing Zone + Deny Policy</td></tr>
+    <tr><td>"centralized ExpressRoute, Firewall, and Private DNS across 40 subscriptions"</td><td>CAF <code>Platform → Connectivity</code> subscription</td></tr>
+    <tr><td>"clients upload 10 GB videos directly without routing through App Service"</td><td>Valet Key pattern (User Delegation SAS)</td></tr>
+    <tr><td>"absorb Black Friday order spikes so backend SQL never drops writes"</td><td>Queue-Based Load Leveling (Service Bus)</td></tr>
+    <tr><td>"gradually replace legacy API endpoints without breaking client URLs"</td><td>Strangler Fig pattern via APIM / Front Door</td></tr>
+    <tr><td>"validate resilience by injecting real VM/network faults in staging"</td><td>Azure Chaos Studio (WAF Reliability)</td></tr>
+    <tr><td>"cross-tenant MSP management without creating B2B guest users"</td><td>Azure Lighthouse</td></tr>
+  </tbody>
+</table>
+<h2>7. Mistakes to avoid</h2>
+<ol>
+  <li>Assigning Azure Policies or RBAC directly at the <strong>Tenant Root Group</strong> → always use an Intermediate Root MG and functional child MGs.</li>
+  <li>Putting shared ExpressRoute gateways or Private DNS zones inside an application subscription instead of the <strong>Platform Connectivity</strong> subscription.</li>
+  <li>Picking the cheapest SKU when "minimize costs" is asked if that SKU lacks a required constraint (e.g., Functions Consumption when VNet integration is required → use <strong>Flex Consumption</strong>).</li>
+  <li>Using infinite retries against an outage instead of pairing exponential <strong>Retry</strong> (transient faults) with a <strong>Circuit Breaker</strong> (persistent outage).</li>
+  <li>Burning 15 minutes searching Microsoft Learn mid-exam before finishing a full pass of all questions.</li>
+</ol>
+</body></html>

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — 16 · Cómputo adicional, Azure Arc e Infraestructura como Código</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — 16 · Cómputo adicional, Azure Arc e Infraestructura como Código</h1>
+<h2>1. Servicios de cómputo que faltaban</h2>
+<table>
+  <colgroup>
+    <col style='width:16.55%'>
+    <col style='width:59.42%'>
+    <col style='width:24.03%'>
+  </colgroup>
+  <thead>
+    <tr><th>Servicio</th><th>Qué es</th><th>Señal</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Azure Virtual Desktop (AVD)</strong></td><td>Escritorios y apps remotas multi-sesión Windows 10/11 gestionados; host pools (pooled / personal), application groups (Desktop / RemoteApp), workspaces; <strong>FSLogix</strong> para perfiles en Azure Files/NetApp</td><td>"remote desktops", "multi-session", "profiles", "publish RemoteApps"</td></tr>
+    <tr><td><strong>Azure Batch</strong></td><td>Cómputo paralelo a gran escala con <strong>scheduler propio</strong>; pools de VMs (incl. Spot), jobs y tasks</td><td>"parallel processing", "render", "no third-party scheduler"</td></tr>
+    <tr><td><strong>Azure CycleCloud</strong></td><td>Orquestación de clústeres HPC con <strong>schedulers de terceros</strong> (Slurm, PBS, LSF)</td><td>"HPC", "third-party scheduler"</td></tr>
+    <tr><td><strong>HPC (series H/HB/HC, InfiniBand)</strong></td><td>VMs para MPI / simulación</td><td>"low-latency interconnect", "MPI"</td></tr>
+    <tr><td><strong>Azure Spring Apps</strong></td><td>PaaS gestionado para <strong>Java Spring Boot</strong> (<em>retirada 31 mar 2028</em> — migrar a <strong>Azure Container Apps</strong> [componentes Java/Spring gestionados] o <strong>AKS</strong>)</td><td>"Spring Boot microservices without managing infrastructure"</td></tr>
+    <tr><td><strong>Static Web Apps</strong></td><td>Hosting de frontends estáticos (React, Angular…) con <strong>Functions integradas</strong> como API, CI/CD desde GitHub/Azure DevOps, CDN global, auth integrada</td><td>"static site + serverless API", "JAMstack", "deploy from GitHub"</td></tr>
+    <tr><td><strong>App Service (Linux / containers)</strong></td><td>Web apps con imagen de contenedor</td><td>"custom container in App Service"</td></tr>
+    <tr><td><strong>Azure Functions Durable / Logic Apps</strong></td><td>Ver cheatsheet 06</td><td></td></tr>
+    <tr><td><strong>Dedicated Hosts</strong></td><td>Servidores físicos dedicados</td><td>"no shared hardware"</td></tr>
+    <tr><td><strong>Azure Deployment Environments y Dev Box</strong></td><td><strong>ADE:</strong> infra dev/test gobernada de autoservicio desde catálogos Bicep/Terraform con caducidad automática y managed identities · <strong>Microsoft Dev Box:</strong> estaciones de desarrollo en la nube</td><td>"self-service dev/test infra", "cloud developer workstations"</td></tr>
+    <tr><td><strong>Azure Local y Azure Stack (Hub / Edge)</strong></td><td><strong>Azure Local</strong> (antes Azure Stack HCI): infra hiperconvergente gestionada con Arc · <strong>Azure Stack Hub:</strong> nube ARM air-gapped/desconectada · <strong>Azure Stack Edge:</strong> appliance físico con GPU para IA/IoT</td><td>"hyperconverged Arc on-prem" → Local; "ARM desconectado" → Hub</td></tr>
+  </tbody>
+</table>
+<h2>2. Azure Arc</h2>
+<table>
+  <colgroup>
+    <col style='width:17.12%'>
+    <col style='width:82.88%'>
+  </colgroup>
+  <thead>
+    <tr><th>Capacidad</th><th>Qué aporta</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Arc-enabled servers</strong></td><td>Servidores Windows/Linux <strong>on-prem u otras nubes</strong> como recursos de Azure: RBAC, tags, Policy (guest configuration), <strong>Azure Monitor Agent</strong>, Defender for Servers, Update Manager, Automation, extensions</td></tr>
+    <tr><td><strong>Arc-enabled Kubernetes</strong></td><td>Clústeres externos gestionados desde Azure: GitOps (Flux), Policy, Defender, Monitor</td></tr>
+    <tr><td><strong>Arc-enabled data services</strong></td><td><strong>Azure SQL Managed Instance</strong> y PostgreSQL <strong>ejecutándose en tu Kubernetes</strong> on-prem, con facturación y gestión de Azure; modo directo o indirecto (desconectado)</td></tr>
+    <tr><td><strong>Arc-enabled SQL Server</strong></td><td>SQL Server on-prem inventariado y protegido (Defender, best practices, Purview)</td></tr>
+    <tr><td><strong>Arc-enabled VMware / SCVMM</strong></td><td>Gestionar VMs VMware/Hyper-V desde Azure</td></tr>
+    <tr><td>Señal</td><td>"on-premises servers", "AWS instances", "single pane", "apply Azure Policy to on-prem", "monitor hybrid with AMA"</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>Arc <strong>no migra</strong> ni <strong>replica</strong>: gestiona los recursos donde están.</li>
+  <li>Arc + AMA + Log Analytics central = monitorización híbrida (cheatsheet 07).</li>
+  <li>Arc-enabled servers requieren el <strong>Connected Machine agent</strong> y salida HTTPS a Azure.</li>
+</ul>
+<h2>3. Infraestructura como Código</h2>
+<table>
+  <colgroup>
+    <col style='width:13.53%'>
+    <col style='width:51.8%'>
+    <col style='width:34.68%'>
+  </colgroup>
+  <thead>
+    <tr><th>Herramienta</th><th>Qué es</th><th>Detalle</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>ARM templates</strong></td><td>JSON declarativo nativo</td><td>Verboso; base de todo</td></tr>
+    <tr><td><strong>Bicep</strong></td><td>DSL declarativo de Microsoft que compila a ARM</td><td>Más legible, módulos, tipos; <strong>recomendado</strong>; sin estado (Azure es la fuente de verdad)</td></tr>
+    <tr><td><strong>Terraform</strong></td><td>Multi-cloud (HashiCorp), HCL, <strong>state file</strong></td><td>Multi-nube o equipo ya lo usa; state en Storage con locking</td></tr>
+    <tr><td><strong>Pulumi</strong></td><td>IaC con lenguajes de programación</td><td>Nicho</td></tr>
+    <tr><td><strong>Template Specs</strong></td><td>Plantillas ARM/Bicep <strong>almacenadas y versionadas como recursos de Azure</strong>, compartibles vía RBAC</td><td>Sustituye a Blueprints para reutilizar plantillas</td></tr>
+    <tr><td><strong>Deployment Stacks</strong></td><td>Agrupan recursos desplegados como una unidad gestionada; <strong>deny settings</strong> protegen contra cambios fuera del stack; borrado en cascada</td><td>Sustituye a Blueprints para gobernanza del ciclo de vida</td></tr>
+    <tr><td><strong>Azure Blueprints</strong></td><td>Obsoleto (retirada jul 2026 – ene 2027); definición en MG, asignación por sub</td><td>Preferir Deployment Stacks + Template Specs</td></tr>
+    <tr><td><strong>Deployment modes</strong></td><td><strong>Incremental</strong> (por defecto: añade/actualiza, no borra) vs <strong>Complete</strong> (borra lo que no está en la plantilla)</td><td>"remove resources not in template" → Complete</td></tr>
+    <tr><td><strong>Deployment scopes</strong></td><td>Resource group · Subscription · Management group · Tenant</td><td>Policy/RBAC a nivel MG → deployment a MG scope</td></tr>
+    <tr><td><strong>What-if</strong></td><td>Previsualizar cambios</td><td>"preview changes before deploying"</td></tr>
+    <tr><td><strong>Azure Resource Graph</strong></td><td>Consultas KQL sobre todos los recursos</td><td>"query resources across subscriptions"</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Versión histórica de la configuración</strong> → plantillas (Bicep/ARM) en <strong>Git</strong> (Azure Repos / GitHub).</li>
+  <li>Configuración <strong>dentro</strong> de la VM en el aprovisionamiento → <strong>Custom Script / DSC / Azure Machine Configuration</strong>, extensionProfile en VMSS; <strong>Azure Image Builder / Compute Gallery</strong> para imágenes doradas.</li>
+  <li><strong>Azure App Configuration</strong> + Key Vault referencias → configuración centralizada de apps y feature flags.</li>
+</ul>
+<h2>4. DevOps y despliegue</h2>
+<table>
+  <colgroup>
+    <col style='width:39.57%'>
+    <col style='width:60.43%'>
+  </colgroup>
+  <thead>
+    <tr><th>Pieza</th><th>Detalle</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Azure DevOps</strong></td><td>Repos (Git), Pipelines (YAML), Boards, Artifacts, Test Plans</td></tr>
+    <tr><td><strong>GitHub</strong></td><td>Actions (CI/CD), Advanced Security, Codespaces</td></tr>
+    <tr><td><strong>Service connection / workload identity federation</strong></td><td>Pipelines se autentican en Azure <strong>sin secretos</strong> (OIDC)</td></tr>
+    <tr><td><strong>Environments + approvals</strong></td><td>Gates entre stages</td></tr>
+    <tr><td><strong>Deployment slots</strong> (App Service)</td><td>Swap sin downtime; warm-up; rollback</td></tr>
+    <tr><td><strong>Blue/green y canary</strong></td><td>Slots, Traffic Manager weighted, Front Door, Container Apps revisions, Istio</td></tr>
+    <tr><td><strong>Rolling upgrade (VMSS)</strong></td><td>Actualizar en lotes con health probe</td></tr>
+    <tr><td><strong>Feature flags</strong></td><td>App Configuration</td></tr>
+    <tr><td><strong>Self-hosted agents</strong></td><td>Cuando el pipeline necesita red privada / software específico</td></tr>
+    <tr><td><strong>Artifacts / Container Registry</strong></td><td>Paquetes e imágenes versionadas; ACR <strong>Tasks</strong> para builds; geo-replication (Premium)</td></tr>
+  </tbody>
+</table>
+<h2>5. Imágenes y configuración de VMs</h2>
+<table>
+  <colgroup>
+    <col style='width:36.12%'>
+    <col style='width:63.88%'>
+  </colgroup>
+  <thead>
+    <tr><th>Necesidad</th><th>Solución</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Imagen dorada reutilizable y versionada, multi-región</td><td><strong>Azure Compute Gallery</strong> (imágenes generalizadas/especializadas, réplicas por región)</td></tr>
+    <tr><td>Automatizar creación de imágenes</td><td><strong>Azure Image Builder</strong></td></tr>
+    <tr><td>Configuración post-arranque</td><td>Custom Script Extension, DSC, cloud-init (Linux)</td></tr>
+    <tr><td>Estado deseado continuo</td><td><strong>Azure Machine Configuration</strong> (Azure Policy + Arc; sustituye a Automation State Configuration, retirada sep 2027)</td></tr>
+    <tr><td>Parches</td><td><strong>Azure Update Manager</strong> (Azure + Arc)</td></tr>
+    <tr><td>Inventario y cambios</td><td><strong>Change Tracking and Inventory</strong> (vía AMA + DCR)</td></tr>
+  </tbody>
+</table>
+<h2>6. Árbol de decisión</h2>
+<pre>¿Qué pide?
+├─ Escritorios / apps remotas multi-sesión ................. Azure Virtual Desktop
+├─ Cómputo paralelo gestionado .............................. Batch
+├─ HPC con Slurm/PBS ....................................... CycleCloud
+├─ Spring Boot sin gestionar infra .......................... Container Apps (legacy: Azure Spring Apps, retira mar 2028)
+├─ Frontend estático + API serverless desde GitHub ......... Static Web Apps
+├─ Gestionar servidores/K8s/SQL fuera de Azure ............. Azure Arc
+├─ SQL MI en mi Kubernetes on-prem .......................... Arc-enabled data services
+├─ Definir infraestructura con historial ................... Bicep en Git
+├─ Multi-cloud IaC .......................................... Terraform
+├─ Reutilizar plantillas con RBAC ........................... Template Specs
+├─ Proteger recursos de cambios fuera del despliegue ....... Deployment Stacks (deny settings)
+├─ Borrar lo que no esté en la plantilla .................... Complete mode
+├─ Pipeline sin secretos .................................... Workload identity federation
+├─ Despliegue sin downtime en App Service ................... Slots
+└─ Imagen de VM versionada por región ....................... Compute Gallery</pre>
+<h2>7. Señales → respuesta</h2>
+<table>
+  <colgroup>
+    <col style='width:66.04%'>
+    <col style='width:33.96%'>
+  </colgroup>
+  <thead>
+    <tr><th>Enunciado</th><th>Respuesta</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"multi-session Windows desktops", "FSLogix profiles"</td><td>Azure Virtual Desktop</td></tr>
+    <tr><td>"render farm, thousands of tasks, no scheduler"</td><td>Batch</td></tr>
+    <tr><td>"Spring Boot", "Tanzu"</td><td>Container Apps (legacy: Azure Spring Apps, retira mar 2028)</td></tr>
+    <tr><td>"React app + Azure Functions API, GitHub"</td><td>Static Web Apps</td></tr>
+    <tr><td>"apply Azure Policy to AWS EC2 instances"</td><td>Azure Arc-enabled servers</td></tr>
+    <tr><td>"SQL Managed Instance on-premises Kubernetes"</td><td>Arc-enabled data services</td></tr>
+    <tr><td>"readable, modular, Azure-only IaC"</td><td>Bicep</td></tr>
+    <tr><td>"state file", "multi-cloud"</td><td>Terraform</td></tr>
+    <tr><td>"share templates with teams via RBAC"</td><td>Template Specs</td></tr>
+    <tr><td>"prevent deletion outside the deployment"</td><td>Deployment Stacks</td></tr>
+    <tr><td>"delete resources not in template"</td><td>Complete mode</td></tr>
+    <tr><td>"preview changes"</td><td>What-if</td></tr>
+    <tr><td>"query all VMs across 50 subscriptions"</td><td>Azure Resource Graph</td></tr>
+    <tr><td>"golden image, multiple regions"</td><td>Compute Gallery</td></tr>
+    <tr><td>"patch Azure and on-prem servers centrally"</td><td>Update Manager (+ Arc)</td></tr>
+  </tbody>
+</table>
+<h2>8. Errores a evitar</h2>
+<ol>
+  <li>Batch para HPC con scheduler de terceros → CycleCloud.</li>
+  <li>Arc como herramienta de migración → solo gestiona.</li>
+  <li>Blueprints como respuesta moderna de reutilización → Template Specs / Deployment Stacks.</li>
+  <li>Incremental cuando piden borrar lo que sobra → Complete.</li>
+  <li>ZIP o imágenes como "definición de configuración con historial" → Bicep en Git.</li>
+  <li>Compute Gallery para App Service → es para VMs.</li>
+</ol>
+</body></html>

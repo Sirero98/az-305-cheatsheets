@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — 02 · Balanceadores de carga y Virtual WAN</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — 02 · Balanceadores de carga y Virtual WAN</h1>
+<h2>1. Los cuatro balanceadores</h2>
+<table>
+  <colgroup>
+    <col style='width:17.12%'>
+    <col style='width:22.01%'>
+    <col style='width:20.43%'>
+    <col style='width:21.29%'>
+    <col style='width:19.14%'>
+  </colgroup>
+  <thead>
+    <tr><th></th><th>Azure Load Balancer</th><th>Application Gateway</th><th>Azure Front Door</th><th>Traffic Manager</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Alcance</strong></td><td>Regional (Global con Cross-region)</td><td>Regional</td><td><strong>Global</strong></td><td><strong>Global</strong></td></tr>
+    <tr><td><strong>Capa OSI</strong></td><td>4 (TCP/UDP)</td><td>7 (HTTP/HTTPS)</td><td>7 (HTTP/HTTPS)</td><td>DNS (no ve tráfico)</td></tr>
+    <tr><td><strong>Protocolo</strong></td><td>Cualquiera TCP/UDP</td><td>HTTP(S), HTTP/2, WebSocket (+ proxy L4 TCP/TLS v2)</td><td>HTTP(S), WebSocket, HTTP/2</td><td><strong>Cualquiera</strong> (agnóstico)</td></tr>
+    <tr><td><strong>Ve el tráfico</strong></td><td>Sí (paquetes)</td><td>Sí (proxy)</td><td>Sí (proxy en el borde)</td><td><strong>No</strong> (solo resuelve DNS)</td></tr>
+    <tr><td><strong>Terminación SSL / offloading</strong></td><td>✗</td><td>✓</td><td>✓ (en el borde)</td><td>✗</td></tr>
+    <tr><td><strong>Enrutamiento por URL / host</strong></td><td>✗</td><td>✓</td><td>✓</td><td>✗</td></tr>
+    <tr><td><strong>WAF (OWASP)</strong></td><td>✗</td><td>✓ (WAF v2)</td><td>✓ (Custom: Std; OWASP/Bot: Prem)</td><td>✗</td></tr>
+    <tr><td><strong>mTLS (client cert)</strong></td><td>✗</td><td>✓</td><td>✓ (Premium)</td><td>✗</td></tr>
+    <tr><td><strong>Session affinity</strong></td><td>Client IP</td><td>Cookie</td><td>Cookie</td><td>✗</td></tr>
+    <tr><td><strong>Health probe</strong></td><td>TCP / HTTP</td><td>HTTP(S) por path</td><td>HTTP(S) capa 7</td><td>HTTP / HTTPS / TCP</td></tr>
+    <tr><td><strong>IP privada / interno</strong></td><td>✓ (Internal LB)</td><td>✓ (solo privado v2, sin PIP)</td><td>✗ (siempre público)</td><td>✗</td></tr>
+    <tr><td><strong>Backends</strong></td><td>VMs, VMSS, AKS nodes</td><td>VMs, VMSS, App Service, AKS (AGIC), IPs</td><td>App Service, AKS, VMs, Storage, otros LBs</td><td>Cualquier endpoint con IP/DNS</td></tr>
+    <tr><td><strong>Caso típico</strong></td><td>Listener SQL AG (ILB + Floating IP), balanceo L4</td><td>App web regional con WAF y SSL</td><td>App global multi-región con SSL centralizado</td><td>Failover DNS global, protocolos no HTTP</td></tr>
+  </tbody>
+</table>
+<p><strong>Traffic Manager métodos:</strong> Priority (activo/standby) · Weighted · Performance (latencia) · Geographic · MultiValue · Subnet. <strong>Traffic Manager failover del front-end</strong> → <strong>Endpoint monitor settings</strong> (interval, timeout, tolerated failures).</p>
+<h2>2. Cómo elegir en dos preguntas</h2>
+<pre>1. ¿Es HTTP(S)?
+   ├─ No (SQL, RDP, FTP, TCP genérico)
+   │    ├─ Regional → Load Balancer
+   │    └─ Global → Traffic Manager (DNS, cualquier endpoint) o Cross-region LB (L4 IP anycast, preserva IP cliente)
+   └─ Sí → 2.
+2. ¿Una región o varias?
+   ├─ Una región → Application Gateway (L7, WAF, SSL, mTLS, IP privada)
+   └─ Varias regiones → Front Door (L7, SSL en el borde, WAF, CDN)
+                        Traffic Manager si basta DNS y no hace falta SSL centralizado</pre>
+<p><strong>Combinaciones válidas:</strong> Front Door → App Gateway (regional) → VMs. Traffic Manager → App Gateway. Front Door → Load Balancer público.</p>
+<h2>3. Application Gateway: detalles de examen</h2>
+<ul>
+  <li><strong>SSL end-to-end:</strong> termina TLS, <strong>re-cifra</strong> hacia el backend (backend HTTP setting con certificado) — vs <strong>SSL offloading</strong>: termina y envía en claro.</li>
+  <li><strong>WAF v2:</strong> OWASP CRS + reglas custom incl. <strong>rate limiting</strong> (reciente).</li>
+  <li><strong>AGIC y Application Gateway for Containers:</strong> AGIC usa App Gateway como ingress de AKS; <strong>Application Gateway for Containers</strong> (ALB Controller) es su sucesor moderno para AKS con Kubernetes Gateway API y convergencia rápida de pods.</li>
+  <li>Necesita <strong>subnet propia</strong> (dedicada).</li>
+  <li><strong>v2</strong> obligatorio para autoscaling, zone redundancy, <strong>frontend solo privado</strong> (sin IP pública; admite NSGs de salida restrictivos y UDRs custom).</li>
+</ul>
+<h2>4. Front Door: detalles de examen</h2>
+<ul>
+  <li>Terminación SSL en <strong>puntos de presencia</strong> globales; certificados gestionados; dominios custom.</li>
+  <li>Failover automático por <strong>health probes L7</strong>; latencia mínima por anycast.</li>
+  <li><strong>Standard vs Premium:</strong> <strong>Standard</strong> aporta balanceo global L7, CDN integrada y reglas WAF custom (incl. rate limiting); <strong>Premium</strong> añade <strong>reglas WAF gestionadas (OWASP), Bot Protection, mTLS y Private Link a origen</strong> (Front Door clásico retira en mar 2027).</li>
+  <li><strong>No</strong> tiene IP privada de frontend; protege orígenes públicos con cabecera <code>X-Azure-FDID</code> / service tag <code>AzureFrontDoor.Backend</code>, o usa <strong>Private Link a origen</strong> (Premium).</li>
+  <li>Señal decisiva: <strong>"SSL without configuring it on each backend"</strong> + multi-región.</li>
+</ul>
+<h2>5. Load Balancer: detalles de examen</h2>
+<ul>
+  <li><strong>Standard</strong> SKU: zone-redundant, HA ports, NSG obligatorio, SLA 99.99 %; <strong>Global (cross-region) tier</strong> añade IP anycast L4 global, geo-proximidad y failover entre Standard LBs regionales. <strong>Basic</strong>: retirado.</li>
+  <li><strong>Internal LB para SQL AG listener:</strong> <strong>regla LB en el puerto del listener SQL (1433) con Floating IP (DSR)</strong> + <strong>health probe TCP en un ProbePort dedicado (p. ej. 59999, NUNCA 1433)</strong>; session persistence <strong>no aplica</strong>.</li>
+  <li><strong>Outbound rules / NAT Gateway</strong> para salida a Internet.</li>
+  <li>Par de NVAs en HA → detrás de un <strong>Internal LB</strong> (evita el punto único de fallo del UDR).</li>
+</ul>
+<h2>6. Virtual WAN</h2>
+<table>
+  <colgroup>
+    <col style='width:44.32%'>
+    <col style='width:44.89%'>
+    <col style='width:10.79%'>
+  </colgroup>
+  <thead>
+    <tr><th>Capacidad</th><th>Basic</th><th>Standard</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Site-to-Site VPN</td><td>✓</td><td>✓</td></tr>
+    <tr><td><strong>ExpressRoute</strong></td><td>✗</td><td>✓</td></tr>
+    <tr><td><strong>Point-to-Site VPN</strong></td><td>✗</td><td>✓</td></tr>
+    <tr><td><strong>Hub-to-hub (multi-región)</strong></td><td>✗</td><td>✓</td></tr>
+    <tr><td>Tránsito VNet ↔ VNet vía hub</td><td>✗</td><td>✓</td></tr>
+    <tr><td><strong>Secured virtual hub</strong> (Azure Firewall en el hub)</td><td>✗</td><td>✓</td></tr>
+    <tr><td>NVA de terceros en el hub</td><td>✗</td><td>✓</td></tr>
+    <tr><td>Upgrade Basic → Standard</td><td>Sí (primer paso obligado antes de ExpressRoute)</td><td>—</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Hubs:</strong> uno por región donde se pida presencia ("supporting connection in three regions" → 3 hubs). Los circuitos y oficinas se reparten entre los hubs existentes.</li>
+  <li><strong>Global VPN profile (P2S):</strong> el cliente conecta <strong>automáticamente al hub más cercano</strong>.</li>
+  <li><strong>Transitive routing:</strong> nativo en Virtual WAN Standard; el <strong>peering clásico no es transitivo</strong>.</li>
+  <li><strong>Filtrado por FQDN:</strong> solo <strong>Azure Firewall</strong> (secured hub) — NSGs y ASGs filtran por IP/puerto.</li>
+  <li><strong>Routing Intent (Secured Virtual Hub):</strong> redirige automáticamente el tráfico hacia Internet (<code>0.0.0.0/0</code>) y privado (RFC 1918) a través de <strong>Azure Firewall</strong> o un NVA en el hub.</li>
+</ul>
+<h2>7. Señales → respuesta</h2>
+<table>
+  <colgroup>
+    <col style='width:54.96%'>
+    <col style='width:45.04%'>
+  </colgroup>
+  <thead>
+    <tr><th>Enunciado</th><th>Respuesta</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"regional", "path-based routing", "WAF", "SSL offloading"</td><td>Application Gateway</td></tr>
+    <tr><td>"multi-region" + "SSL managed centrally"</td><td>Front Door</td></tr>
+    <tr><td>"multi-region" + "any protocol" / "DNS"</td><td>Traffic Manager</td></tr>
+    <tr><td>"control the threshold for failing over the front end"</td><td>Traffic Manager endpoint monitor</td></tr>
+    <tr><td>"layer 4", "TCP/UDP", "internal", "SQL listener"</td><td>Load Balancer (+ Floating IP)</td></tr>
+    <tr><td>"single private IP + mTLS + rate limiting" (opciones APIM)</td><td>APIM Premium Internal (respuesta del examen)</td></tr>
+    <tr><td>"ExpressRoute" + "Virtual WAN"</td><td>Standard</td></tr>
+    <tr><td>"P2S closest region", "transitive", "FQDN filtering"</td><td>Virtual WAN Standard + secured hub</td></tr>
+    <tr><td>"connection in N regions" → hubs</td><td>N hubs</td></tr>
+  </tbody>
+</table>
+<h2>8. Errores a evitar</h2>
+<ol>
+  <li>Elegir Traffic Manager cuando piden <strong>SSL centralizado</strong> → no ve el tráfico.</li>
+  <li>Elegir Load Balancer para enrutar por URL → es capa 4.</li>
+  <li>Elegir Front Door para acceso <strong>privado</strong> → siempre es público.</li>
+  <li>Probe HTTP o puerto del listener 1433 como probe en ILB de SQL → debe ser <strong>TCP en un ProbePort dedicado 59999</strong>.</li>
+  <li>Session persistence en el ILB de un AG listener → lo que falta es Floating IP.</li>
+  <li>Virtual WAN Basic con ExpressRoute → imposible; Standard.</li>
+  <li>Contar circuitos u oficinas como hubs → cuenta las <strong>regiones exigidas</strong>.</li>
+</ol>
+</body></html>

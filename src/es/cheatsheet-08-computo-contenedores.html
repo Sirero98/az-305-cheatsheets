@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — 08 · Cómputo y contenedores</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — 08 · Cómputo y contenedores</h1>
+<h2>1. El eje PaaS ↔ IaaS: cuándo hace falta una VM</h2>
+<table>
+  <colgroup>
+    <col style='width:58.99%'>
+    <col style='width:41.01%'>
+  </colgroup>
+  <thead>
+    <tr><th>Requisito del enunciado</th><th>Respuesta</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Acceso administrativo al SO, instalar dependencias a nivel de sistema</td><td><strong>VM / VMSS</strong> (ningún App Service, ni Isolated/ASE, da acceso al SO)</td></tr>
+    <tr><td>Componente <strong>COM</strong> registrado en el host</td><td><strong>VM / VMSS</strong></td></tr>
+    <tr><td>Software legacy con dependencias de SO</td><td><strong>VM / VMSS</strong></td></tr>
+    <tr><td>.NET Framework completo + escritura de archivos temporales + Event Log, mínimo mantenimiento</td><td><strong>App Service (Windows)</strong> basta</td></tr>
+    <tr><td>Aplicación web/API estándar, mínimo mantenimiento y coste</td><td><strong>App Service</strong></td></tr>
+    <tr><td>No compartir hardware físico con otros clientes</td><td><strong>Azure Dedicated Hosts</strong> (VMs)</td></tr>
+    <tr><td>Sobrevivir a un data center</td><td><strong>Availability Zones</strong> (VMSS en 2+ zonas)</td></tr>
+    <tr><td>Sobrevivir a una región</td><td>Dos regiones + Traffic Manager / Front Door</td></tr>
+  </tbody>
+</table>
+<h2>2. App Service: planes y ASE</h2>
+<table>
+  <colgroup>
+    <col style='width:13.81%'>
+    <col style='width:16.26%'>
+    <col style='width:13.38%'>
+    <col style='width:19.14%'>
+    <col style='width:20.43%'>
+    <col style='width:16.98%'>
+  </colgroup>
+  <thead>
+    <tr><th>Tier</th><th>Instancias dedicadas</th><th>Autoscale / slots</th><th>VNet Integration (salida)</th><th>Private Endpoint (entrada)</th><th>Aislamiento</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Free / Shared</td><td>✗</td><td>✗</td><td>✗</td><td>✗</td><td>—</td></tr>
+    <tr><td>Basic</td><td>✓</td><td>✗</td><td>✓</td><td>✓</td><td>Multi-tenant</td></tr>
+    <tr><td><strong>Standard</strong></td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>Multi-tenant</td></tr>
+    <tr><td><strong>Premium (v2/v3/v4)</strong></td><td>✓ más CPU/RAM</td><td>✓ (hasta 100 inst./plan)</td><td>✓</td><td>✓</td><td>Multi-tenant</td></tr>
+    <tr><td><strong>Isolated v2 (ASE v3)</strong></td><td>✓</td><td>✓ hasta 200 inst./ASE</td><td>✓</td><td>✓</td><td><strong>Solo dentro de ASE v3</strong></td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>App Service Environment (ASE v3):</strong> despliegue completo de App Service <strong>dentro de tu VNet</strong> (<em>ASE v1/v2 retirados ago 2024</em>; IP privada, sin IP pública en ILB ASE v3, todo el tráfico bajo tus NSGs/UDRs/firewall; 100 inst./plan, 200/ASE v3). <strong>Sigue siendo PaaS: sin acceso al SO.</strong> Muy caro → solo con aislamiento total, cumplimiento o escala.</li>
+  <li><strong>Tráfico privado App Service → SQL:</strong> VNet Integration (subnet <strong>delegada</strong>, exclusiva) + Private Endpoint de SQL (otra subnet) + Private DNS zone → <strong>mínimo 2 subnets</strong>.</li>
+  <li><strong>Redundancia regional:</strong> un plan vive en una región; multi-región = dos despliegues + Front Door / Traffic Manager.</li>
+  <li><strong>Deployment slots</strong> (Standard+): swap sin downtime. <strong>Health check</strong> para sacar instancias enfermas.</li>
+  <li>Configuración repetible y con historial → <strong>Bicep/ARM en Azure Repos</strong> (no ZIP, no imágenes).</li>
+</ul>
+<h2>3. Azure Functions: planes</h2>
+<table>
+  <colgroup>
+    <col style='width:21.29%'>
+    <col style='width:25.04%'>
+    <col style='width:12.95%'>
+    <col style='width:8.06%'>
+    <col style='width:5.76%'>
+    <col style='width:26.91%'>
+  </colgroup>
+  <thead>
+    <tr><th>Plan</th><th>Escalado</th><th>VNet Integration</th><th>Cold start</th><th>Coste</th><th>Cuándo</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Consumption</strong></td><td>Por eventos, a cero</td><td>✗ (ninguna)</td><td>Sí</td><td>Mínimo</td><td>Código puntual sin red privada (<em>Linux Consumption retira sep 2028</em>)</td></tr>
+    <tr><td><strong>Flex Consumption</strong></td><td>Por eventos, a cero</td><td>✓ (+ Private Endpoint)</td><td>Reducido</td><td>Bajo</td><td><strong>Serverless recomendado</strong> + VNet</td></tr>
+    <tr><td><strong>Premium</strong></td><td>Por eventos, instancias pre-calentadas</td><td>✓ (+ Private Endpoint)</td><td>No</td><td>Medio</td><td><strong>Capacidad pre-calentada</strong> + VNet</td></tr>
+    <tr><td><strong>Dedicated (App Service plan)</strong></td><td>Manual/autoscale del plan</td><td>✓</td><td>No</td><td>Fijo</td><td>Reusar un plan existente</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Durable Functions:</strong> Client (arranca) · <strong>Orchestrator</strong> (define flujo, <strong>durable timers</strong>, condicionales) · Activity (trabajo) · Entity (estado).</li>
+  <li><strong>Authorization level:</strong> Anonymous (público) · Function (key) · Admin (master key). Read-only público → <strong>Anonymous + GET only</strong>.</li>
+  <li>Trigger de Queue Storage migrado a AKS → <strong>KEDA + HPA</strong>.</li>
+</ul>
+<h2>4. Contenedores: ACI vs Container Apps vs AKS</h2>
+<table>
+  <colgroup>
+    <col style='width:16.26%'>
+    <col style='width:33.96%'>
+    <col style='width:27.48%'>
+    <col style='width:22.3%'>
+  </colgroup>
+  <thead>
+    <tr><th></th><th>Container Instances</th><th>Container Apps</th><th>AKS</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Unidad</td><td>Un contenedor / container group</td><td>App con réplicas + <strong>Jobs</strong> (batch manual/cron/KEDA)</td><td>Clúster Kubernetes completo</td></tr>
+    <tr><td>Escalado automático</td><td>✗</td><td>✓ 0→N (HTTP, CPU, <strong>eventos/KEDA</strong>)</td><td>✓ HPA, KEDA, cluster autoscaler</td></tr>
+    <tr><td>Escalar a cero</td><td>Sin autoscale HTTP (facturación cesa en Stopped/Terminated)</td><td>✓</td><td>Con KEDA</td></tr>
+    <tr><td>Ingress / TLS gestionado</td><td>✗</td><td>✓</td><td>Ingress controller que despliegas</td></tr>
+    <tr><td>Revisiones / canary</td><td>✗</td><td>✓</td><td>Con herramientas (Flux, Istio)</td></tr>
+    <tr><td>Microservicios / Dapr</td><td>✗</td><td>✓ integrado</td><td>Add-on</td></tr>
+    <tr><td>Control del clúster</td><td>—</td><td>Oculto</td><td><strong>Total</strong> (kubectl, Helm, CRDs, redes)</td></tr>
+    <tr><td>Arranque</td><td>Segundos</td><td>Segundos</td><td>Minutos (nodos)</td></tr>
+    <tr><td>Facturación</td><td>Por segundo CPU/RAM</td><td><strong>Workload Profiles:</strong> Consumption + Dedicated/GPU</td><td>Nodos (VMs)</td></tr>
+    <tr><td>Caso</td><td>Jobs, tareas puntuales, <strong>burst de AKS (virtual nodes)</strong></td><td>APIs, webs, microservicios, VNet (<code>/27</code>) + Private Endpoint</td><td>Cargas Kubernetes, control fino</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Service Fabric:</strong> orquestador de microservicios de Microsoft, <strong>híbrido on-prem + Azure</strong>, actualizaciones independientes, auto-reparación, hyperscale.</li>
+  <li><strong>Azure Batch:</strong> cómputo paralelo con scheduler propio. <strong>CycleCloud:</strong> clústeres HPC con <strong>scheduler de terceros</strong> (Slurm, PBS, LSF).</li>
+  <li><strong>Container Registry Premium: geo-replicación</strong> de imágenes para AKS multi-región; CMK; private link.</li>
+</ul>
+<h2>5. AKS: piezas que caen en el examen</h2>
+<table>
+  <colgroup>
+    <col style='width:19.71%'>
+    <col style='width:48.63%'>
+    <col style='width:31.65%'>
+  </colgroup>
+  <thead>
+    <tr><th>Pieza</th><th>Qué hace</th><th>Señal</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Ingress / Gateway</strong> (NGINX, AGIC, <strong>App Gateway for Containers</strong>)</td><td>Único punto de entrada L7: paths, hosts, TLS, <strong>mTLS</strong>, puertos no estándar; evita un LB por servicio</td><td>"expose multiple APIs", "non-default ports", "mTLS", "min cost"</td></tr>
+    <tr><td><strong>Service LoadBalancer</strong></td><td>Un Azure LB por servicio, L4</td><td>Solo si un servicio</td></tr>
+    <tr><td><strong>ExternalName service</strong></td><td>Alias DNS hacia algo externo</td><td>Distractor</td></tr>
+    <tr><td><strong>HPA</strong></td><td>Escala pods por CPU/RAM o métricas externas</td><td>Con KEDA</td></tr>
+    <tr><td><strong>KEDA</strong></td><td>Escala pods por <strong>eventos</strong> (colas, Service Bus, Event Hubs), 0↔1; crea el HPA</td><td>"same scaling as Functions Consumption"</td></tr>
+    <tr><td><strong>Cluster autoscaler</strong></td><td>Escala <strong>nodos</strong>; funciona con Azure CNI Overlay, Azure CNI y kubenet legacy</td><td>"nodes", "capacity"</td></tr>
+    <tr><td><strong>Virtual nodes / Virtual Kubelet</strong></td><td>Pods en ACI para burst; <strong>solo Azure CNI tradicional</strong> (<strong>NO</strong> funciona con <code>kubenet</code> NI <code>CNI Overlay</code>)</td><td>Descartado si dicen "kubenet" o "CNI Overlay"</td></tr>
+    <tr><td><strong>Dapr</strong></td><td>Building blocks: <strong>state management</strong>, pub/sub, service invocation, secrets</td><td>"state management"</td></tr>
+    <tr><td><strong>Flux</strong></td><td>GitOps: sincroniza el clúster con un repo</td><td>"deploy from Git"</td></tr>
+    <tr><td><strong>Istio</strong></td><td>Service mesh: mTLS entre pods, canary, tráfico</td><td>"traffic between services"</td></tr>
+    <tr><td><strong>Azure Policy add-on</strong></td><td>Gatekeeper/OPA (EnforceOPAConstraint / Rego)</td><td>"pod governance"</td></tr>
+    <tr><td><strong>Azure CNI Overlay vs Azure CNI</strong></td><td><strong>CNI Overlay</strong> (por defecto; CIDR privado ahorra IPs VNet; reemplaza a <code>kubenet</code> que retira mar 2028; combinable con Cilium eBPF) vs <strong>Azure CNI tradicional</strong> (IPs de pods de la subnet VNet — exigido para enrutamiento directo VNet y Virtual Nodes)</td><td>"ahorrar IPs VNet" → CNI Overlay; "pods accesibles desde VNet / Virtual Nodes" → Azure CNI</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>Front Door → 2 clústeres AKS en 2 regiones con SSL centralizado.</li>
+  <li>APIM + AKS mismo VNet, IP privada, mTLS, rate limit (opciones APIM) → Premium Internal.</li>
+</ul>
+<h2>6. VMs y VMSS: reglas de examen</h2>
+<table>
+  <colgroup>
+    <col style='width:13.67%'>
+    <col style='width:86.33%'>
+  </colgroup>
+  <thead>
+    <tr><th>Tema</th><th>Regla</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>SLA</strong></td><td>VM sola con Premium SSD 99.9 % · Availability Set 99.95 % · Availability Zones 99.99 %</td></tr>
+    <tr><td><strong>Availability Set</strong></td><td>Fault / update domains, mismo datacenter; no protege de fallo de datacenter</td></tr>
+    <tr><td><strong>Availability Zones</strong></td><td>Datacenters separados en la región; "data center failure"</td></tr>
+    <tr><td><strong>VMSS</strong></td><td>Escalado <strong>horizontal</strong>; autoscale con métricas, duration, cooldown, <strong>profiles</strong> por horario/fecha; software en aprovisionamiento con <strong>Custom Script / DSC extension</strong> en extensionProfile + script subido</td></tr>
+    <tr><td><strong>Series</strong></td><td>D/Ds general (por defecto y coste), E memoria, F cómputo, L disco local, M memoria masiva, N GPU (NC cómputo, NV visual), H HPC; <strong>"s" = Premium storage</strong>; SR-IOV = Accelerated Networking</td></tr>
+    <tr><td><strong>Discos</strong></td><td>SO: Premium SSD <strong>v1</strong> (<strong>Premium SSD v2 y Ultra Disk son solo discos de datos</strong> — no válidos para SO); SQL: log <strong>None</strong>, data <strong>ReadOnly</strong></td></tr>
+    <tr><td><strong>Dedicated Hosts</strong></td><td>Hardware físico no compartido</td></tr>
+    <tr><td><strong>Confidential VMs</strong></td><td>Datos en uso cifrados (TEE)</td></tr>
+    <tr><td><strong>Escalar sin downtime</strong></td><td>Horizontal + VMSS + Availability Set/Zones</td></tr>
+    <tr><td><strong>JIT VM access</strong></td><td>Defender for Cloud abre puertos de gestión temporalmente (no es PIM)</td></tr>
+    <tr><td><strong>Migración VMware</strong></td><td>Azure Migrate appliance (descubrimiento) / AVS solo si quieren seguir en VMware</td></tr>
+  </tbody>
+</table>
+<h2>7. Árbol de decisión</h2>
+<pre>¿Qué hosting?
+├─ Necesita SO / COM / dependencias de host ...... VM / VMSS (zonas para datacenter)
+├─ Web/API estándar, min mantenimiento ........... App Service (Standard/Premium)
+├─ Igual pero sin IP pública / aislamiento total .. ASE (sigue sin SO)
+├─ Código por eventos ............................. Functions (Flex Consumption o Premium si IP privada)
+├─ Contenedor puntual / job ....................... Container Instances
+├─ Microservicios sin gestionar K8s ............... Container Apps
+├─ Kubernetes con control ......................... AKS
+├─ Microservicios híbridos on-prem + Azure ........ Service Fabric
+├─ HPC con scheduler de terceros .................. CycleCloud
+└─ Cómputo paralelo gestionado .................... Batch</pre>
+<h2>8. Señales → respuesta</h2>
+<table>
+  <colgroup>
+    <col style='width:59.42%'>
+    <col style='width:40.58%'>
+  </colgroup>
+  <thead>
+    <tr><th>Enunciado</th><th>Respuesta</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"administrators access to the OS"</td><td>VMs / VMSS (nunca App Service)</td></tr>
+    <tr><td>"custom COM component" + "data center unavailable" + "min cost"</td><td>VMSS + LB en 2 availability zones</td></tr>
+    <tr><td>"Isolated plan" + "redundancy if region fails"</td><td>No cumple: una región, sin SO</td></tr>
+    <tr><td>".NET web service, temp files, event log, min cost"</td><td>App Service web app</td></tr>
+    <tr><td>"Event Grid + C# + private IP + min cost"</td><td>Functions Flex Consumption (o Premium)</td></tr>
+    <tr><td>"state management" (AKS)</td><td>Dapr</td></tr>
+    <tr><td>"same scaling as Consumption" (AKS, kubenet / CNI Overlay)</td><td>KEDA + HPA</td></tr>
+    <tr><td>"expose APIs on non-default ports + mTLS + min cost"</td><td>Ingress controller</td></tr>
+    <tr><td>"image replicated to AKS in multiple regions"</td><td>Container Registry Premium (geo-replication)</td></tr>
+    <tr><td>"HPC + third-party scheduler"</td><td>CycleCloud</td></tr>
+    <tr><td>"on-prem + Azure microservices, self-healing"</td><td>Service Fabric</td></tr>
+    <tr><td>"define config of 50 App Services + version history"</td><td>Bicep en Azure Repos</td></tr>
+    <tr><td>"15,000 IOPS + SR-IOV + min cost"</td><td>Serie DS</td></tr>
+  </tbody>
+</table>
+<h2>9. Errores a evitar</h2>
+<ol>
+  <li>ASE/Isolated como respuesta a "acceso al SO".</li>
+  <li>Dos regiones cuando piden sobrevivir a un data center y minimizar coste → zonas.</li>
+  <li>Virtual nodes con <code>kubenet</code> o <code>Azure CNI Overlay</code> (exige Azure CNI tradicional).</li>
+  <li>HPA solo (CPU) para replicar Functions Consumption → KEDA + HPA.</li>
+  <li>Container Instances para una API con autoscaling → Container Apps.</li>
+  <li>Escalado vertical en VMSS.</li>
+</ol>
+</body></html>

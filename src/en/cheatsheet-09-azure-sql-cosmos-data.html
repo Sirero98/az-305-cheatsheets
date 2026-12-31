@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — 09 · Azure SQL, Cosmos DB and data platforms</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — 09 · Azure SQL, Cosmos DB and data platforms</h1>
+<h2>1. Azure SQL products</h2>
+<table>
+  <colgroup>
+    <col style='width:10.79%'>
+    <col style='width:20.43%'>
+    <col style='width:41.44%'>
+    <col style='width:27.34%'>
+  </colgroup>
+  <thead>
+    <tr><th>Product</th><th>What it is</th><th>Choose when</th><th>Rule out when</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Single Database</strong></td><td>One isolated DB on a logical server</td><td>Independent DB; <strong>Serverless</strong>; modern features</td><td>Cross-database queries, three-part naming, SQL Agent</td></tr>
+    <tr><td><strong>Elastic Pool</strong></td><td>Several single DBs sharing compute</td><td>Many DBs with variable usage; <strong>reserved capacity</strong>; Hybrid Benefit; autoscaling across DBs</td><td>They ask for Serverless (does not exist in a pool)</td></tr>
+    <tr><td><strong>Managed Instance</strong></td><td>Instance almost 100 % compatible with SQL Server</td><td><strong>Cross-database</strong>, linked servers, SQL Agent, three-part naming, <strong>server-side transactions</strong>, lift-and-shift, <strong>MI Link</strong> (online migration / bidirectional DR with SQL 2022), <strong>Stop/Start</strong> compute savings</td><td>They ask for Serverless or the minimum cost without instance features</td></tr>
+    <tr><td><strong>SQL Server on VM</strong></td><td>IaaS</td><td>OS control, full compatibility, features MI does not cover</td><td>"minimize administrative effort"</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>Two DBs + "server-side transactions across DB1 and DB2" + "minimize admin effort" → <strong>MI</strong>.</li>
+  <li>"server.database.table" → <strong>MI or VM</strong> (two correct); never Single DB.</li>
+  <li>"automatically scales compute + per-second billing" → <strong>Single DB Serverless (General Purpose or Hyperscale)</strong>.</li>
+  <li>"20 DBs, varying usage, 99.99 %, dynamic compute, <strong>reserved capacity</strong>" → <strong>Elastic pool</strong> (Serverless does not support reservations).</li>
+  <li>"License Mobility / Software Assurance" → <strong>Azure Hybrid Benefit</strong> → <strong>vCore</strong> model (pool or MI).</li>
+</ul>
+<h2>2. Purchasing models</h2>
+<table>
+  <colgroup>
+    <col style='width:19.42%'>
+    <col style='width:30.65%'>
+    <col style='width:49.93%'>
+  </colgroup>
+  <thead>
+    <tr><th></th><th>DTU</th><th>vCore</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Unit</td><td>CPU+RAM+IO bundle (DTU)</td><td>vCores + RAM + storage separately</td></tr>
+    <tr><td>Tiers</td><td>Basic → Standard → Premium</td><td>General Purpose → Business Critical → Hyperscale</td></tr>
+    <tr><td>Hybrid Benefit</td><td>✗</td><td>✓</td></tr>
+    <tr><td>Reserved capacity</td><td>✗</td><td>✓</td></tr>
+    <tr><td>Serverless</td><td>✗</td><td>✓ (GP &amp; Hyperscale, single DB only)</td></tr>
+    <tr><td>Managed Instance</td><td>✗</td><td>✓</td></tr>
+    <tr><td>Status</td><td>Legacy, small DBs</td><td>Recommended</td></tr>
+  </tbody>
+</table>
+<h2>3. Tiers (DTU ↔ vCore translation)</h2>
+<table>
+  <colgroup>
+    <col style='width:11.22%'>
+    <col style='width:5.47%'>
+    <col style='width:10.22%'>
+    <col style='width:14.68%'>
+    <col style='width:8.63%'>
+    <col style='width:23.31%'>
+    <col style='width:11.94%'>
+    <col style='width:6.04%'>
+    <col style='width:8.49%'>
+  </colgroup>
+  <thead>
+    <tr><th>Tier</th><th>Model</th><th>Equivalent to</th><th>Storage</th><th>I/O latency</th><th>HA</th><th>Zone-redundant</th><th>Max size</th><th>Serverless</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Basic</strong></td><td>DTU</td><td>—</td><td>Remote</td><td>High</td><td>Basic</td><td>✗</td><td><strong>2 GB</strong></td><td>✗</td></tr>
+    <tr><td><strong>Standard</strong></td><td>DTU</td><td>General Purpose</td><td>Remote</td><td>Medium</td><td>Compute reassignment</td><td>✗</td><td>1 TB</td><td>✗</td></tr>
+    <tr><td><strong>General Purpose</strong></td><td>vCore</td><td>Standard</td><td>Remote (Premium Storage)</td><td>Medium</td><td>Compute reassignment</td><td>✓ optional</td><td>4 TB (DB) / 16–32 TB (MI Next-gen GP)</td><td>✓ (single DB)</td></tr>
+    <tr><td><strong>Premium</strong></td><td>DTU</td><td>Business Critical</td><td><strong>Local SSD</strong></td><td><strong>Minimum</strong></td><td>Primary + <strong>synchronous</strong> secondaries</td><td>✓</td><td>4 TB</td><td>✗</td></tr>
+    <tr><td><strong>Business Critical</strong></td><td>vCore</td><td>Premium</td><td><strong>Local SSD</strong></td><td><strong>Minimum</strong></td><td>Primary + 3 synchronous secondaries</td><td>✓ (survives 2 zones)</td><td>4 TB (DB) / 16 TB (MI)</td><td>✗</td></tr>
+    <tr><td><strong>Hyperscale</strong></td><td>vCore</td><td>—</td><td>Page servers (decoupled)</td><td>Low-medium</td><td>Optional HA replicas, <strong>named replicas</strong> for reads</td><td>✓</td><td><strong>128 TB</strong> (100 TB pool)</td><td>✓ (single DB)</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>"minimize I/O latency" + "2 zones fail" + "automatic failover" → <strong>Business Critical</strong> (or Premium in DTU).</li>
+  <li>"failover without data loss" + "zone outage" + "min cost" (DTU options) → <strong>Premium</strong> (Standard has no zone redundancy).</li>
+  <li>"expand to 50 GB, minimize cost" → <strong>Standard</strong>, not Premium.</li>
+  <li>"&gt; 4 TB" / "50 TB relational" / "200-300 concurrent reads" → <strong>Hyperscale</strong> (Synapse dedicated pool = <strong>128 concurrent queries</strong> max).</li>
+  <li>"improve performance, minimize admin effort" → <strong>Automatic tuning</strong> (acts) vs Advisor/QPI/Monitor (only report).</li>
+</ul>
+<h2>4. Security in Azure SQL</h2>
+<table>
+  <colgroup>
+    <col style='width:36.98%'>
+    <col style='width:63.02%'>
+  </colgroup>
+  <thead>
+    <tr><th>Need</th><th>Solution</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>File encryption at rest</td><td><strong>TDE</strong> (with CMK in Key Vault if "manage own keys"; Policy DeployIfNotExists to enable it)</td></tr>
+    <tr><td>Column never in clear text, only the client decrypts</td><td><strong>Always Encrypted</strong></td></tr>
+    <tr><td>Some see everything, others partially</td><td><strong>Dynamic Data Masking</strong></td></tr>
+    <tr><td>Firewall that travels with the failover</td><td><strong>Database-level</strong> rules</td></tr>
+    <tr><td>Entra ID users without keys</td><td>Entra ID authentication + managed identity</td></tr>
+    <tr><td>Auditing / threats</td><td>SQL Auditing, Defender for SQL</td></tr>
+  </tbody>
+</table>
+<h2>5. Cosmos DB</h2>
+<table>
+  <colgroup>
+    <col style='width:22.73%'>
+    <col style='width:77.27%'>
+  </colgroup>
+  <thead>
+    <tr><th>Topic</th><th>Rule</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>APIs</strong></td><td><strong>NoSQL</strong> (JSON, SQL-like queries, <strong>non-relational</strong>, native <strong>DiskANN vector search</strong>) · <strong>PostgreSQL</strong> (relational, distributed SQL) · <strong>MongoDB</strong> (<strong>RU</strong> vs <strong>vCore / DocumentDB</strong>) · Cassandra (wide-column) · Gremlin (graph) · Table</td></tr>
+    <tr><td>"store and access relationally" + "SQL queries"</td><td><strong>PostgreSQL</strong> (NoSQL fails on "relational")</td></tr>
+    <tr><td><strong>Multi-region writes</strong></td><td>Local writes across regions (<strong>99.999 % Read + Write SLA</strong>); <strong>INCOMPATIBLE with Strong consistency</strong></td></tr>
+    <tr><td><strong>Consistency levels</strong></td><td><strong>Strong</strong> (RPO 0, <strong>single-write region only</strong>) · Bounded staleness · Session (default) · Consistent prefix · Eventual</td></tr>
+    <tr><td><strong>Partition key</strong></td><td><strong>Immutable</strong>; changing it = <strong>create a new container</strong> and migrate</td></tr>
+    <tr><td><strong>Data RBAC</strong></td><td>Built-in Data Reader / Contributor with Entra ID identities, no account keys or resource tokens</td></tr>
+    <tr><td><strong>Analytics without ETL</strong></td><td><strong>Microsoft Fabric Mirroring</strong> → open Delta Parquet in OneLake, <strong>0 RUs</strong> (replaces Synapse Link, deprecated Mar 2026)</td></tr>
+    <tr><td><strong>RU alerts</strong></td><td>Log Analytics query over requestCharge_s</td></tr>
+    <tr><td>Catalog with variable schema + global distribution</td><td>Cosmos DB</td></tr>
+  </tbody>
+</table>
+<h2>6. Other data platforms</h2>
+<table>
+  <colgroup>
+    <col style='width:26.04%'>
+    <col style='width:48.63%'>
+    <col style='width:25.32%'>
+  </colgroup>
+  <thead>
+    <tr><th>Service</th><th>What for</th><th>Signal</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Synapse dedicated SQL pool</strong></td><td>MPP warehouse for heavy analytical queries</td><td>"data warehouse" with <strong>≤128 concurrent</strong></td></tr>
+    <tr><td><strong>Synapse serverless SQL</strong></td><td>Query files in the lake without loading</td><td>"query data directly in the lake"</td></tr>
+    <tr><td><strong>Data Lake Storage Gen2</strong></td><td>Lake with directories by date (Event Hubs Capture), POSIX ACLs</td><td>"organize by date/time", "Hadoop"</td></tr>
+    <tr><td><strong>Databricks</strong></td><td>Spark; <strong>Unity Catalog</strong> (external locations for folder ACLs; replaces deprecated/removed Credential Passthrough); on-prem app auth via <strong>service principal</strong></td><td>"user identity for folder ACLs"</td></tr>
+    <tr><td><strong>Data Factory / Synapse pipelines</strong></td><td>Low-code ETL/ELT; <strong>Self-hosted IR</strong> for on-prem; <strong>Azure-SSIS IR</strong> for SSIS packages (SSISDB in <strong>Azure SQL Database</strong>)</td><td>"transform during load", "SSIS packages"</td></tr>
+    <tr><td><strong>Fabric External Data Sharing</strong> (legacy: Data Share)</td><td>Share lake / snapshot data with another organization</td><td>"partner", "restricted access to snapshots"</td></tr>
+    <tr><td><strong>Purview</strong></td><td>Catalog, classification, lineage</td><td>"discover sensitive data"</td></tr>
+    <tr><td><strong>Azure Database for MySQL/PostgreSQL Flexible</strong></td><td><strong>Zone-Redundant HA</strong> (sync standby in another AZ, <strong>RPO=0</strong>, auto-failover, 99.99 % SLA — <strong>standby NOT readable</strong>; Same-Zone HA = 99.95 %) · <strong>Cross-region Async Read Replicas</strong> (up to 5/10, readable, manual promotion for DR) + built-in <strong>PgBouncer</strong> pooling</td><td>"zone outage RPO=0" → Zone-Redundant HA · "paired region min downtime / read scale" → Read replica</td></tr>
+    <tr><td><strong>Table Storage</strong></td><td>Independent tables over REST, minimum cost, GRS</td><td>"REST + independent tables + second region + min cost"</td></tr>
+    <tr><td><strong>Azure Managed Redis</strong> (Cache for Redis)</td><td>Session state / cache next to the app (Cache for Redis retires Sep 2028)</td><td>"session state", "serializable"</td></tr>
+  </tbody>
+</table>
+<h2>7. Decision tree (Azure SQL)</h2>
+<pre>Instance or DB?
+├─ Cross-database / Agent / linked servers ..... Managed Instance (VM if you need the OS)
+├─ Many DBs with variable usage / reservations . Elastic pool
+└─ Isolated DB
+    ├─ Autoscaling + per second ................ Serverless (GP or Hyperscale, single DB)
+    ├─ Minimum latency / 2 zones / sync ........ Business Critical (Premium in DTU)
+    ├─ &gt; 4 TB (up to 128 TB) / high concurrency  Hyperscale
+    ├─ &lt; 2 GB, minimum cost, no HA ............. Basic
+    └─ General ................................ General Purpose (Standard in DTU)</pre>
+<h2>8. Signals → answer</h2>
+<table>
+  <colgroup>
+    <col style='width:60.29%'>
+    <col style='width:39.71%'>
+  </colgroup>
+  <thead>
+    <tr><th>Wording</th><th>Answer</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"server-side transactions across DB1 and DB2" + min effort</td><td>Managed Instance</td></tr>
+    <tr><td>"server, database, and table name"</td><td>MI + SQL on VM</td></tr>
+    <tr><td>"per second billing"</td><td>Single DB Serverless (GP or Hyperscale)</td></tr>
+    <tr><td>"reserved capacity" + many DBs</td><td>Elastic pool</td></tr>
+    <tr><td>"Software Assurance"</td><td>vCore + Hybrid Benefit</td></tr>
+    <tr><td>"minimize I/O latency" + "two zones"</td><td>Business Critical</td></tr>
+    <tr><td>"50 TB relational" + "200-300 concurrent reads"</td><td>Hyperscale</td></tr>
+    <tr><td>"read and write in the local region"</td><td>Cosmos DB (multi-region writes)</td></tr>
+    <tr><td>"relationally" + Cosmos API</td><td>PostgreSQL</td></tr>
+    <tr><td>"change partition key, first step"</td><td>Create a new container</td></tr>
+    <tr><td>"Entra users read access to Cosmos data, no keys"</td><td>Built-in Data Reader (RBAC)</td></tr>
+    <tr><td>"near real-time analytics on Cosmos DB, no ETL"</td><td>Fabric Mirroring (legacy: Synapse Link)</td></tr>
+    <tr><td>"SSISDB catalog, no hybrid connectivity, min cost"</td><td>Azure SQL Database</td></tr>
+    <tr><td>"PostgreSQL/MySQL Flexible: RPO=0 zone HA vs regional DR / read scale"</td><td>Zone-Redundant HA (standby not readable) vs Async Read Replica</td></tr>
+  </tbody>
+</table>
+<h2>9. Mistakes to avoid</h2>
+<ol>
+  <li>Serverless in an elastic pool or MI → does not exist.</li>
+  <li>Reserved capacity with Serverless → incompatible.</li>
+  <li>Standard (DTU) for zone redundancy → it does not have it.</li>
+  <li>Synapse dedicated pool with &gt;128 concurrent reads → Hyperscale.</li>
+  <li>Cosmos NoSQL as "relational" because it has SQL queries.</li>
+  <li>Premium for 50 GB when Standard is enough and they ask for minimum cost.</li>
+  <li>Geo-restore/geo-backup when they ask to minimize downtime.</li>
+</ol>
+</body></html>

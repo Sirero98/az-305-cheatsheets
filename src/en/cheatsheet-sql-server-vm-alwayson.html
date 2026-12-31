@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — SQL Server on VMs (IaaS): Always On, DR and migration</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — SQL Server on VMs (IaaS): Always On, DR and migration</h1>
+<p>Applies to <strong>SQL Server installed on virtual machines</strong> (Azure or on-premises). You manage the engine and build HA/DR with the product's technologies. <strong>"Always On"</strong> is the brand of <strong>two</strong> different technologies: <strong>FCI</strong> and <strong>Availability Groups</strong>. They are not the same thing.</p>
+<h2>1. The technologies in one table</h2>
+<table>
+  <colgroup>
+    <col style='width:16.12%'>
+    <col style='width:18.85%'>
+    <col style='width:11.8%'>
+    <col style='width:12.23%'>
+    <col style='width:13.67%'>
+    <col style='width:12.23%'>
+    <col style='width:15.11%'>
+  </colgroup>
+  <thead>
+    <tr><th></th><th>FCI</th><th>Synchronous AG</th><th>Asynchronous AG</th><th>Distributed AG</th><th>Log Shipping</th><th>Azure Site Recovery</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Protects</strong></td><td>Whole instance</td><td>Database(s)</td><td>Database(s)</td><td>A whole AG</td><td>Database</td><td>Whole VM</td></tr>
+    <tr><td><strong>Data copies</strong></td><td><strong>1</strong> (shared)</td><td>N</td><td>N</td><td>N</td><td>2+</td><td>2</td></tr>
+    <tr><td><strong>Storage</strong></td><td><strong>Shared</strong> (S2D, shared disks, Premium Files)</td><td>Own per replica</td><td>Own per replica</td><td>Own per AG</td><td>Own</td><td>Own</td></tr>
+    <tr><td><strong>Replication</strong></td><td>—</td><td>Synchronous</td><td>Asynchronous</td><td>Asynchronous</td><td>Log backups in batches</td><td>Asynchronous (blocks)</td></tr>
+    <tr><td><strong>RPO</strong></td><td>0</td><td><strong>0</strong></td><td>Seconds</td><td>Seconds</td><td>Minutes</td><td>Minutes</td></tr>
+    <tr><td><strong>RTO</strong></td><td>Sec-min</td><td>Seconds</td><td>Minutes</td><td>Seconds</td><td>Minutes</td><td>Minutes</td></tr>
+    <tr><td><strong>Failover</strong></td><td>Automatic</td><td>Automatic</td><td>Manual</td><td>Manual</td><td>Manual</td><td>Orchestrated (Recovery Plan)</td></tr>
+    <tr><td><strong>Readable secondaries</strong></td><td>No</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Standby only</td><td>No</td></tr>
+    <tr><td><strong>Cross-version</strong></td><td>No</td><td>No</td><td>No</td><td><strong>Yes</strong> (to a higher version)</td><td><strong>Yes</strong></td><td>—</td></tr>
+    <tr><td><strong>Cross-platform (Win↔Linux)</strong></td><td>No</td><td>No</td><td>No</td><td><strong>Yes</strong></td><td><strong>Yes</strong></td><td>—</td></tr>
+    <tr><td><strong>Cluster manager</strong></td><td>WSFC</td><td>WSFC / Pacemaker</td><td>WSFC / Pacemaker</td><td>Optional (target often CLUSTER_TYPE = NONE)</td><td>No</td><td>No</td></tr>
+    <tr><td><strong>Reach</strong></td><td>Local</td><td>Local / zones</td><td>Regions</td><td>Regions / migration</td><td>Regions / migration</td><td>Regions</td></tr>
+    <tr><td><strong>Main use</strong></td><td>Instance HA</td><td>HA with RPO 0</td><td>DR</td><td>DR and <strong>migration</strong></td><td>Cheap DR and migration</td><td>VM DR without touching SQL</td></tr>
+  </tbody>
+</table>
+<h2>2. Always On Failover Cluster Instance (FCI)</h2>
+<ul>
+  <li>Two or more WSFC nodes; <strong>a single active instance</strong> on <strong>a single shared storage</strong>.</li>
+  <li>Protects <strong>everything</strong>: databases, logins, SQL Agent jobs, configuration.</li>
+  <li>No replicas → if the storage gets corrupted, there is no copy. Combined with AG for DR.</li>
+  <li>In Azure: Storage Spaces Direct, Azure Shared Disks or Premium File Shares as shared storage.</li>
+  <li>Signals: "instance-level", "shared storage", "logins and jobs must fail over", "no replicas".</li>
+</ul>
+<h2>3. Always On Availability Group (AG)</h2>
+<ul>
+  <li>Each replica has <strong>its own copy</strong> of the data; the primary sends the log to the secondaries.</li>
+  <li>Protects <strong>databases</strong> (one or several, as a group). Logins and jobs are <strong>not</strong> replicated (Contained AG in 2022 improves this).</li>
+  <li><strong>Synchronous:</strong> RPO 0, automatic failover, same region/zones. Up to <strong>4 synchronous secondaries</strong> (+ 1 primary = <strong>5 sync replicas</strong> in SQL 2019/2022).</li>
+  <li><strong>Asynchronous:</strong> RPO seconds, manual failover, works for another region. Up to <strong>8 secondaries</strong> total, readable and usable for backups.</li>
+  <li><strong>Listener in Azure:</strong> <strong>DNN (Distributed Network Name)</strong> recommended in a single subnet on SQL 2019 CU8+/2022 (<strong>no ILB needed</strong>, faster failover, requires MultiSubnetFailover=True); <strong>Multi-subnet VNN</strong> also needs <strong>no ILB</strong>; single-subnet <strong>VNN</strong> uses <strong>Internal Load Balancer + Floating IP</strong> (rule on SQL port e.g. 1433) + <strong>TCP health probe on a dedicated custom ProbePort (e.g. 59999, NEVER 1433)</strong>.</li>
+  <li>CLUSTER_TYPE = NONE : AG without cluster manager, read replicas only, no automatic failover.</li>
+  <li>Signals: "readable secondaries", "no shared storage", "listener", "RPO zero", "several DBs together".</li>
+</ul>
+<h2>4. Distributed Availability Group</h2>
+<ul>
+  <li><strong>AG of AGs:</strong> links two independent AGs (each with its own cluster). Always asynchronous between AGs.</li>
+  <li>Supports a <strong>higher version at the target</strong> (2016 → 2019, 2017 → 2022…) and <strong>Windows → Linux</strong>.</li>
+  <li>Method documented by Microsoft for <strong>migrations with minimal downtime</strong>: synchronize, manual failover, cutover in seconds.</li>
+  <li>Typical target preparation: single-node AG with CLUSTER_TYPE = NONE .</li>
+  <li>Signals: "source already has an AG", "migrate to newer version / to Linux", "minimize downtime".</li>
+</ul>
+<h2>5. Log Shipping</h2>
+<ul>
+  <li>Periodic log backup on the primary → copy → restore on the secondary (NORECOVERY or STANDBY).</li>
+
+  <li>Simple, cheap, cross-version and cross-platform. Secondary readable only in STANDBY between restores.</li>
+  <li>Cutover: last log backup + restore WITH RECOVERY + redirect the app → <strong>minutes</strong>.</li>
+  <li>Signals: "no AG at the source", "simple solution", "minutes of downtime acceptable", "low-cost DR".</li>
+</ul>
+<h2>6. Azure Site Recovery (ASR)</h2>
+<ul>
+  <li>Replicates the <strong>whole VM</strong> (OS + SQL + everything) to another region; orchestrated failover with Recovery Plans.</li>
+  <li>Knows nothing about SQL: RPO of minutes, no readable replicas. Minimum cost (no active VM at the target).</li>
+  <li>Signals: "replicate the VM", "relaxed RPO (hours)", "minimize costs", "without touching SQL".</li>
+</ul>
+<h2>7. Common combinations</h2>
+<table>
+  <colgroup>
+    <col style='width:36.26%'>
+    <col style='width:34.39%'>
+    <col style='width:29.35%'>
+  </colgroup>
+  <thead>
+    <tr><th>Design</th><th>Local HA</th><th>DR</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>FCI + asynchronous AG</td><td>FCI (instance)</td><td>AG to another region</td></tr>
+    <tr><td>Synchronous AG + asynchronous AG</td><td>Synchronous replicas across zones</td><td>Remote asynchronous replica</td></tr>
+    <tr><td>AG + Distributed AG</td><td>Local AG</td><td>Second AG in another region</td></tr>
+    <tr><td>Single VM + ASR</td><td>None (or Availability Set)</td><td>ASR</td></tr>
+  </tbody>
+</table>
+<h2>8. SQL VM rules that show up on the exam</h2>
+<ul>
+  <li><strong>SQL Data &amp; Log disks:</strong> <strong>Premium SSD v2</strong> recommended (<strong>no host caching supported</strong>). On <strong>Premium SSD v1</strong>: <strong>Data = ReadOnly</strong>, <strong>Log = None</strong> (never ReadWrite; if a single policy is required → <strong>None</strong>).</li>
+  <li><strong>OS disk &amp; TempDB:</strong> OS disk = Premium SSD <strong>v1</strong> / Standard SSD (v2 invalid as OS disk; <strong>never put SQL files on C:\</strong>); place <strong>TempDB on local ephemeral SSD (D:\)</strong>.</li>
+  <li><strong>VM series &amp; SLA:</strong> memory-optimized <strong>Ebdsv5</strong> / <strong>Edsv5</strong> ("s" = Premium storage, "d" = local SSD, "b" = high disk throughput; SR-IOV = Accelerated Networking). SLA: single VM 99.9 %, Availability Set 99.95 %, Availability Zones 99.99 %.</li>
+  <li><strong>SQL IaaS Agent extension (Microsoft.SqlVirtualMachine):</strong> unlocks <strong>Entra ID authentication (SQL 2022+)</strong>, Azure Key Vault (TDE/EKM), automated backup/patching, and dynamic <strong>PAYG ↔ Azure Hybrid Benefit</strong> license switching.</li>
+  <li><strong>AG Listener (DNN vs VNN + ILB):</strong> <strong>DNN</strong> (SQL 2019 CU8+/2022, single subnet) and <strong>Multi-subnet VNN</strong> need <strong>no ILB</strong>; single-subnet <strong>VNN + ILB</strong> requires load-balancing rule on listener port (e.g. <strong>1433</strong>) with <strong>Floating IP enabled</strong> + <strong>TCP health probe on a dedicated custom ProbePort (e.g. 59999, NEVER 1433)</strong> so secondaries don't respond as healthy.</li>
+</ul>
+<h2>9. Migration tools (summary)</h2>
+<table>
+  <colgroup>
+    <col style='width:52.95%'>
+    <col style='width:47.05%'>
+  </colgroup>
+  <thead>
+    <tr><th>Need</th><th>Tool</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Assess compatibility beforehand</td><td><strong>Azure Migrate / Arc SQL assessment</strong> [legacy: DMA]</td></tr>
+    <tr><td>Migrate to Single DB tolerating downtime</td><td>BACPAC</td></tr>
+    <tr><td>Migrate standalone SQL 2016+ to MI, near-zero downtime (no prior AG/WSFC!)</td><td><strong>Managed Instance link</strong></td></tr>
+    <tr><td>Migrate to MI / VM with minimal downtime (no AG at the source)</td><td><strong>Azure DMS online (LRS)</strong> / <strong>Arc SQL Migration</strong> [legacy: ADS]</td></tr>
+    <tr><td>Migrate 50 DBs to MI offline</td><td>Azure Database Migration Service</td></tr>
+    <tr><td>Migrate from an AG to a higher version or to Linux, minimal downtime</td><td><strong>Distributed AG</strong></td></tr>
+    <tr><td>Simple migration, minutes of downtime</td><td>Log shipping</td></tr>
+    <tr><td>Move the whole VM</td><td>ASR / Azure Migrate</td></tr>
+    <tr><td>Oracle/MySQL/DB2 source → SQL</td><td>SSMA</td></tr>
+    <tr><td>Continuous on-prem ↔ Azure connectivity (not migration)</td><td>Self-hosted Integration Runtime (Data Management Gateway)</td></tr>
+  </tbody>
+</table>
+<h2>10. Decision tree</h2>
+<pre>SQL Server on a VM: what do I need?
+├─ Protect the whole instance, with shared storage ................ FCI
+├─ Local RPO 0, readable replicas ................................. Synchronous AG
+├─ DR to another region from an AG ................................ Asynchronous AG
+├─ Migrate from an AG to another version/platform, minimal downtime  Distributed AG
+├─ Cheap DR or simple migration with no AG at the source .......... Log shipping
+└─ Replicate the VM without touching SQL, relaxed RPO, minimum cost  Azure Site Recovery</pre>
+<h2>11. Signals → answer</h2>
+<table>
+  <colgroup>
+    <col style='width:71.8%'>
+    <col style='width:28.2%'>
+  </colgroup>
+  <thead>
+    <tr><th>Wording</th><th>Answer</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"shared storage", "entire instance", "logins and jobs"</td><td>FCI</td></tr>
+    <tr><td>"readable secondaries", "no shared storage", "listener"</td><td>Availability Group</td></tr>
+    <tr><td>"failover without data loss" (local)</td><td>Synchronous AG</td></tr>
+    <tr><td>"existing AG" + "newer version / Linux" + "minimize downtime"</td><td>Distributed AG</td></tr>
+    <tr><td>"no AG in source" + "simple" + "minutes of downtime OK"</td><td>Log shipping</td></tr>
+    <tr><td>"RPO 24 hours" + "minimize costs" + "VM"</td><td>Azure Site Recovery</td></tr>
+    <tr><td>"ILB as VNN listener (single subnet)"</td><td>Floating IP (rule 1433) + TCP probe on custom ProbePort (e.g. 59999, never 1433)</td></tr>
+    <tr><td>"AG listener without ILB, faster failover, SQL 2019+/2022"</td><td>DNN listener (MultiSubnetFailover=True) or Multi-subnet VNN</td></tr>
+    <tr><td>"Entra ID auth / AKV TDE / dynamic PAYG ↔ AHB / automated backup on SQL VM"</td><td>SQL IaaS Agent extension</td></tr>
+  </tbody>
+</table>
+<h2>12. Mistakes to avoid</h2>
+<ol>
+  <li>Confusing FCI (1 copy, instance) with AG (N copies, databases).</li>
+  <li>Ruling out Distributed AG because it is Windows → Linux: <strong>it is supported</strong>.</li>
+  <li>Choosing multi-region AG when the RPO is hours and minimum cost is required → ASR.</li>
+  <li>Using HTTP or the SQL listener port (<strong>1433</strong>) for the ILB health probe → must be a <strong>TCP probe on a dedicated custom ProbePort (e.g. 59999)</strong> so secondaries don't report healthy.</li>
+  <li>Choosing Session persistence on the listener's ILB (or using an ILB with <strong>DNN</strong> / multi-subnet VNN) → single-subnet VNN needs <strong>Floating IP</strong>.</li>
+  <li>Setting ReadWrite caching on SQL disks, trying to enable host caching on <strong>Premium SSD v2</strong>, or putting SQL files on C:\.</li>
+</ol>
+</body></html>

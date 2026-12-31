@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — 11 · Costes, modelos de compra y SLA compuestos</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — 11 · Costes, modelos de compra y SLA compuestos</h1>
+<h2>1. Modelos de ahorro en cómputo</h2>
+<table>
+  <colgroup>
+    <col style='width:13.09%'>
+    <col style='width:18.99%'>
+    <col style='width:14.24%'>
+    <col style='width:16.69%'>
+    <col style='width:18.27%'>
+    <col style='width:18.71%'>
+  </colgroup>
+  <thead>
+    <tr><th>Mecanismo</th><th>Qué es</th><th>Ahorro</th><th>Compromiso</th><th>Aplica a</th><th>Cuándo</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Pay-as-you-go</strong></td><td>Por segundo/hora sin compromiso</td><td>0 %</td><td>Ninguno</td><td>Todo</td><td>Cargas impredecibles o temporales</td></tr>
+    <tr><td><strong>Reserved Instances (RI)</strong></td><td>Reserva 1 o 3 años de <strong>una familia de VM en una región</strong></td><td>Hasta ~72 %</td><td>Alto: familia + región fijas (flexibilidad de tamaño dentro de la familia)</td><td>VMs, SQL DB/MI vCore, Cosmos DB, Storage, App Service, Synapse, Redis…</td><td>Carga <strong>estable y predecible</strong> en cómputo concreto</td></tr>
+    <tr><td><strong>Savings Plan for compute</strong></td><td>Compromiso de <strong>gasto por hora</strong> (€/h) 1 o 3 años</td><td>Hasta ~65 %</td><td>Medio: <strong>cualquier región, familia o servicio de cómputo</strong></td><td>VMs, App Service, Functions Premium, Container Apps, Container Instances, Dedicated Hosts</td><td>Carga estable pero <strong>cambiante en tipo o región</strong></td></tr>
+    <tr><td><strong>Spot VMs</strong></td><td>Capacidad sobrante, <strong>evictable</strong> con 30 s de aviso</td><td>Hasta ~90 %</td><td>Ninguno</td><td>VMs, VMSS, AKS node pools</td><td>Cargas <strong>interrumpibles</strong>: batch, render, test, CI; nunca producción crítica</td></tr>
+    <tr><td><strong>Azure Hybrid Benefit</strong></td><td>Usar licencias <strong>Windows Server / SQL Server con SA</strong> (o suscripción) y <strong>RHEL/SUSE Linux (BYOS)</strong></td><td>Hasta ~40 % Windows, ~55 % SQL (85 % combinado con RI)</td><td>Licencias propias</td><td>VMs Windows y <strong>RHEL/SUSE</strong>, SQL en VM, Azure SQL DB/MI <strong>vCore Provisioned</strong> (no DTU/Serverless), AKS Windows nodes, <strong>Azure Local</strong></td><td>"Software Assurance", "License Mobility", "existing licenses"</td></tr>
+    <tr><td><strong>Dev/Test pricing</strong></td><td>Tarifas reducidas sin licencia Windows en suscripciones Dev/Test (Visual Studio)</td><td>Variable</td><td>—</td><td>Entornos no productivos</td><td>"development and test environment"</td></tr>
+    <tr><td><strong>Autoscale / Serverless / scale to zero</strong></td><td>Pagar solo lo que se usa</td><td>Variable</td><td>—</td><td>VMSS, App Service, Functions, Container Apps, SQL Serverless</td><td>Carga variable con valles</td></tr>
+    <tr><td><strong>Apagado programado</strong></td><td>Automation runbook / Auto-shutdown de VM</td><td>100 % del tiempo apagado</td><td>—</td><td>VMs dev/test</td><td>Horario laboral</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>RI y Savings Plan <strong>se combinan</strong> (RI se aplica primero). Ambos son <strong>de facturación</strong>, no reservan capacidad física (para eso: <strong>capacity reservations</strong> o Dedicated Hosts).</li>
+  <li><strong>Trampa de examen — flexibilidad RI vs Savings Plan:</strong> las <strong>Reservations (RI)</strong> se pueden <strong>cancelar/reembolsar</strong> (hasta $50,000 USD / ventana móvil de 12 meses), <strong>intercambiar</strong> o hacer <strong>trade-in</strong> hacia un Savings Plan, mientras que las compras de <strong>Savings Plan son DEFINITIVAS</strong> (sin cancelación, reembolso ni intercambio) y aplican <strong>solo a cómputo</strong> (no a SQL, Cosmos DB, Storage ni Redis).</li>
+  <li><strong>Reserved capacity</strong> no existe con <strong>Serverless</strong> (SQL) ni con Spot.</li>
+  <li>"Minimize costs" en un enunciado de examen significa <strong>la opción más barata que cumple los requisitos técnicos</strong>, nunca la más barata en absoluto.</li>
+</ul>
+<h2>2. Ahorro en almacenamiento y datos</h2>
+<table>
+  <colgroup>
+    <col style='width:58.99%'>
+    <col style='width:41.01%'>
+  </colgroup>
+  <thead>
+    <tr><th>Palanca</th><th>Efecto</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Access tiers Hot → Cool → Cold → Archive + lifecycle management</td><td>Menor coste por GB, mayor coste/latencia de acceso</td></tr>
+    <tr><td>LRS &lt; ZRS &lt; GRS &lt; RA-GRS &lt; GZRS &lt; RA-GZRS</td><td>Menos copias = menos coste; elige el mínimo que proteja lo pedido</td></tr>
+    <tr><td>Standard vs Premium</td><td>Premium solo si piden latencia/IOPS</td></tr>
+    <tr><td>Reserved capacity de Storage (100 TB / 1 PB, 1-3 años)</td><td>Descuento en Blob/ADLS</td></tr>
+    <tr><td>SQL: elastic pool (compartir), Serverless (pausar), reservas, Hybrid Benefit, Standard vs Premium</td><td>Ver cheatsheet 09</td></tr>
+    <tr><td>Log Analytics: commitment tiers, Basic/Auxiliary Logs, retención, daily cap</td><td>Ver cheatsheet 07</td></tr>
+    <tr><td>Managed disks: Standard HDD &lt; Standard SSD &lt; Premium SSD &lt; Premium SSD v2 &lt; Ultra</td><td>Elige por IOPS/latencia; <strong>Premium SSD v2</strong> desacopla tamaño de IOPS (<strong>3,000 IOPS + 125 MB/s base gratis</strong>, suele ser más barato que v1)</td></tr>
+  </tbody>
+</table>
+<h2>3. Cost Management + Billing</h2>
+<table>
+  <colgroup>
+    <col style='width:21.29%'>
+    <col style='width:52.52%'>
+    <col style='width:26.19%'>
+  </colgroup>
+  <thead>
+    <tr><th>Herramienta</th><th>Qué hace</th><th>Señal</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Cost analysis</strong></td><td>Explorar y agrupar costes (por tag, RG, servicio, suscripción)</td><td>"review weekly costs", "group by department" → <strong>tags</strong></td></tr>
+    <tr><td><strong>Budgets</strong></td><td>Umbral de gasto con alertas (email / action group); no bloquea gasto</td><td>"notify when spend exceeds"</td></tr>
+    <tr><td><strong>Cost alerts</strong></td><td>Presupuesto, anomalías, crédito</td><td>"unexpected increase" → anomaly alerts</td></tr>
+    <tr><td><strong>Advisor (Cost)</strong></td><td>VMs infrautilizadas, discos huérfanos, RI recomendadas; <strong>no actúa</strong></td><td>"recommendations"</td></tr>
+    <tr><td><strong>Pricing calculator / TCO calculator</strong></td><td>Estimar coste de una arquitectura / comparar con on-prem</td><td>"estimate before migrating"</td></tr>
+    <tr><td><strong>Exports</strong></td><td>Volcado programado de costes a Storage</td><td>"analyze in Power BI"</td></tr>
+    <tr><td><strong>Management groups + suscripciones</strong></td><td>Estructura de facturación (EA: Enrollment → Departments → Accounts → Subscriptions; MCA: Billing profiles → Invoice sections)</td><td>"chargeback"</td></tr>
+    <tr><td><strong>Tags obligatorios (Policy)</strong></td><td>Garantizar dimensiones de coste</td><td>"ensure every resource has a cost center"</td></tr>
+    <tr><td><strong>Cost Management Reader / Contributor</strong></td><td>RBAC para ver / gestionar presupuestos</td><td>"auditors must review costs" → Reader</td></tr>
+  </tbody>
+</table>
+<h2>4. SLA de servicios (valores base — sujetos a cambios)</h2>
+<p>Trata estos SLAs como referencias volátiles: la cifra exacta varía por SKU, región y zonas. Contrasta en Microsoft Learn.</p>
+<table>
+  <colgroup>
+    <col style='width:40.72%'>
+    <col style='width:59.28%'>
+  </colgroup>
+  <thead>
+    <tr><th>Servicio</th><th>SLA</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>VM única (todos los discos SO + datos)</td><td>99.9 % Premium SSD / v2 / Ultra · 99.5 % Std SSD · 95 % Std HDD (el disco más bajo fija el SLA)</td></tr>
+    <tr><td>VMs en <strong>Availability Set</strong></td><td>99.95 %</td></tr>
+    <tr><td>VMs en <strong>Availability Zones</strong> (≥2)</td><td>99.99 %</td></tr>
+    <tr><td>App Service (Basic+)</td><td>99.95 % (99.99 % zone-redundant, ≥2 instancias)</td></tr>
+    <tr><td>Azure SQL Database / MI</td><td>99.99 % (99.995 % Business Critical zone-redundant)</td></tr>
+    <tr><td>Cosmos DB</td><td>99.99 % single-region (99.995 % con AZ); 99.999 % lecturas (multi-región) y 99.999 % lecturas+escrituras (multi-region writes)</td></tr>
+    <tr><td>Storage (tier Hot)</td><td>99.9 % R/W (lectura RA-GRS/RA-GZRS 99.99 %); Cool/Cold baja a 99.0 % (99.9 % lectura RA-GRS)</td></tr>
+    <tr><td>Load Balancer Standard</td><td>99.99 %</td></tr>
+    <tr><td>Application Gateway v2</td><td>99.95 %</td></tr>
+    <tr><td>Front Door</td><td>99.99 %</td></tr>
+    <tr><td>Traffic Manager</td><td>99.99 %</td></tr>
+    <tr><td>VPN Gateway</td><td>99.9 % (Basic) / 99.95 % (SKUs VpnGw / AZ)</td></tr>
+    <tr><td>ExpressRoute</td><td>99.95 %</td></tr>
+    <tr><td>AKS control plane (<strong>Standard tier</strong>)</td><td>99.95 % con AZ · 99.9 % sin AZ (<strong>Free tier = sin SLA</strong>)</td></tr>
+    <tr><td>Key Vault</td><td>99.99 %</td></tr>
+    <tr><td>Functions Premium / App Service</td><td>99.95 %</td></tr>
+  </tbody>
+</table>
+<h2>5. Cálculo de SLA compuesto</h2>
+<p><strong>En serie (todos deben funcionar):</strong> multiplica.</p>
+<pre>Web (99.95 %) → SQL (99.99 %)  =  0.9995 × 0.9999 = 0.9994 → 99.94 %</pre>
+<p>Cada componente en serie <strong>reduce</strong> el SLA total. Un componente al 99.9 % arrastra a todo por debajo de 99.9 %. <strong>En paralelo (basta uno):</strong> 1 − producto de las indisponibilidades.</p>
+<pre>Dos regiones independientes al 99.95 %:  1 − (0.0005 × 0.0005) = 0.99999975 → 99.999975 %</pre>
+<p>Sumar redundancia <strong>sube</strong> el SLA por encima del componente individual. <strong>Mezclas:</strong> calcula primero los bloques en paralelo, luego multiplica la serie.</p>
+<pre>Traffic Manager (99.99 %) → [Región A ‖ Región B], cada región = App (99.95 %) × SQL (99.99 %) = 99.94 %
+Paralelo: 1 − (0.0006)² = 0.99999964 → 99.999964 %
+Total: 0.9999 × 0.99999964 = 99.98996 % (≈ 99.99 %, estrictamente &lt; 99.99 % techo en serie)</pre>
+<p><strong>Reglas de examen:</strong></p>
+<ul>
+  <li>"SLA 99.99 % por tier" con VMs → <strong>Availability Zones</strong> (Availability Set solo da 99.95 %).</li>
+  <li>Añadir un balanceador o gateway en serie <strong>baja</strong> el total; hay que compensarlo con paralelo.</li>
+  <li>Minutos de indisponibilidad al mes: 99.9 % ≈ 43 min · 99.95 % ≈ 22 min · 99.99 % ≈ 4.3 min · 99.999 % ≈ 26 s.</li>
+  <li>El SLA del componente más débil en serie es el techo del total.</li>
+</ul>
+<h2>6. Árbol de decisión (ahorro en cómputo)</h2>
+<pre>¿Cómo es la carga?
+├─ Estable, cómputo fijo, misma región ........... Reserved Instances (+ Hybrid Benefit si hay licencias)
+├─ Estable pero cambia de familia/región ......... Savings Plan
+├─ Interrumpible (batch, test, render) ........... Spot
+├─ Variable con valles ........................... Autoscale / Serverless / scale to zero
+├─ Dev/test en horario laboral ................... Auto-shutdown + Dev/Test pricing
+└─ Tengo licencias con SA / RHEL-SUSE ............ Hybrid Benefit (vCore Provisioned en SQL)</pre>
+<h2>7. Señales → respuesta</h2>
+<table>
+  <colgroup>
+    <col style='width:56.4%'>
+    <col style='width:43.6%'>
+  </colgroup>
+  <thead>
+    <tr><th>Enunciado</th><th>Respuesta</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"predictable workload, 3 years, same VM size"</td><td>Reserved Instances</td></tr>
+    <tr><td>"commit to spend, flexibility across regions and VM families"</td><td>Savings Plan</td></tr>
+    <tr><td>"batch job can be interrupted, lowest cost"</td><td>Spot VMs</td></tr>
+    <tr><td>"Software Assurance", "existing licenses"</td><td>Azure Hybrid Benefit</td></tr>
+    <tr><td>"auditors review costs weekly"</td><td>Cost Management (Cost Management Reader)</td></tr>
+    <tr><td>"alert when spending exceeds"</td><td>Budget</td></tr>
+    <tr><td>"group costs by department"</td><td>Tags + Cost analysis</td></tr>
+    <tr><td>"SLA 99.99 % for VMs"</td><td>Availability Zones</td></tr>
+    <tr><td>"estimate cost of migration vs on-prem"</td><td>TCO calculator</td></tr>
+    <tr><td>"Serverless" + "reserved capacity"</td><td>Incompatible → elastic pool</td></tr>
+  </tbody>
+</table>
+<h2>8. Errores a evitar</h2>
+<ol>
+  <li>Spot para producción o cargas no interrumpibles.</li>
+  <li>RI cuando la carga cambia de familia/región → Savings Plan.</li>
+  <li>Hybrid Benefit en modelo DTU o SQL Serverless → <strong>solo vCore Provisioned</strong> (también aplica a VMs RHEL/SUSE BYOS y Azure Local).</li>
+  <li>Asumir que un Savings Plan se puede cancelar/reembolsar o aplica a SQL/Cosmos DB/Storage → <strong>solo Reservations (RI)</strong>.</li>
+  <li>Availability Set para pedir 99.99 %.</li>
+  <li>Sumar SLAs en lugar de multiplicarlos en serie.</li>
+  <li>Elegir lo más barato que no cumple el requisito técnico.</li>
+</ol>
+</body></html>

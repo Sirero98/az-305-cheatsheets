@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'>
+<title>Cheatsheet AZ-305 — 10 · Backup, business continuity, DR and hybrid networking</title>
+<link rel='stylesheet' href='../../styles/cheatsheet.css'>
+</head><body>
+<h1>Cheatsheet AZ-305 — 10 · Backup, business continuity, DR and hybrid networking</h1>
+<h2>1. Backup vs Site Recovery</h2>
+<table>
+  <colgroup>
+    <col style='width:14.39%'>
+    <col style='width:36.55%'>
+    <col style='width:49.06%'>
+  </colgroup>
+  <thead>
+    <tr><th></th><th>Azure Backup</th><th>Azure Site Recovery (ASR)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>What it is</td><td>Backup copies in a Recovery Services vault or Backup vault</td><td>Continuous VM replication and orchestrated failover</td></tr>
+    <tr><td>Protects against</td><td>Corruption, deletion, ransomware, data loss</td><td>Datacenter / region outage (continuity)</td></tr>
+    <tr><td>RPO</td><td>Hours (backup frequency)</td><td>Minutes</td></tr>
+    <tr><td>RTO</td><td>Hours (restore)</td><td>Minutes (Recovery Plan)</td></tr>
+    <tr><td>Cost</td><td>Low</td><td>Low (no active VM in the target until failover)</td></tr>
+    <tr><td>When</td><td>"recover the data", "retain N years"</td><td>"remain available", "relaxed RPO + min cost", VM migration</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>SQL on VM, nightly batch, RPO 24 h, RTO 15 min, regional, automated, min cost</strong> → <strong>ASR</strong> (a multi-region AG would be expensive; backup does not meet the RTO).</li>
+  <li><strong>Changing vault:</strong> a VM can only be in one vault → first <strong>Stop backup</strong> in the source vault.</li>
+  <li><strong>The VM's Disaster recovery blade = ASR</strong>, not Backup.</li>
+</ul>
+<h2>2. Azure Backup agents and components</h2>
+<table>
+  <colgroup>
+    <col style='width:26.91%'>
+    <col style='width:40.72%'>
+    <col style='width:32.37%'>
+  </colgroup>
+  <thead>
+    <tr><th>Component</th><th>What it protects</th><th>When</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>VM backup extension</strong></td><td>Entire Azure VMs — <strong>Standard policy</strong> (1/day) vs <strong>Enhanced policy</strong> (down to 4 h RPO, Trusted Launch/Confidential VMs, Premium SSD v2/Ultra Disk, ZRS snapshots, up to 30-day instant restore)</td><td>VM already in Azure; no agent to install</td></tr>
+    <tr><td><strong>MARS agent</strong></td><td>Files and folders on Windows servers (on-prem or Azure)</td><td>"specific files/folders", simplest solution</td></tr>
+    <tr><td><strong>MABS</strong> (Azure Backup Server = DPM for Azure)</td><td>Full applications: SQL Server, Exchange, SharePoint, Hyper-V/VMware VMs, bare-metal</td><td>"application-aware", "centralized backup of many on-prem servers"</td></tr>
+    <tr><td><strong>DPM</strong> (System Center)</td><td>Same as MABS, with a System Center license</td><td>They already have System Center</td></tr>
+    <tr><td><strong>SQL backup on Azure VM</strong></td><td>SQL databases with log backups every 15 min</td><td>RPO 15 min for SQL on VM</td></tr>
+    <tr><td><strong>Recovery Services vault</strong></td><td>Azure VMs, Azure Files, SQL/SAP HANA on Azure VM, MARS/MABS/DPM, and ASR</td><td>IaaS VMs, file shares, on-prem agents, and VM DR (ASR)</td></tr>
+    <tr><td><strong>Backup vault</strong></td><td>Blobs, ADLS Gen2, Managed Disks (IaaS), AKS, PostgreSQL Flexible Server (no ASR)</td><td>Newer Azure workloads &amp; disk snapshot backups</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Vault storage &amp; CRR:</strong> <strong>LRS / ZRS / GRS</strong>; long retention (7 years, two locations) → <strong>GRS</strong> + LTR (legacy: DPM + tape). <strong>Cross-Region Restore (CRR)</strong> requires <strong>RA-GRS</strong> to restore in the paired region on demand (DR drills/audits).</li>
+  <li><strong>Anti-ransomware:</strong> <strong>Soft delete</strong> is <strong>always-on</strong> (14–180 days, first 14 free) + <strong>Immutable vaults</strong> (WORM, lockable) + <strong>Multi-user authorization (MUA) with Resource Guard</strong>.</li>
+</ul>
+<h2>3. Resource Guard and roles</h2>
+<table>
+  <colgroup>
+    <col style='width:21.87%'>
+    <col style='width:78.13%'>
+  </colgroup>
+  <thead>
+    <tr><th>Element</th><th>Detail</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Resource Guard (MUA)</strong></td><td>Resource in <strong>another subscription/tenant</strong>; critical vault operations (modify protection, reduce soft-delete retention, detach MUA, stop backup with delete) require a role on it → anti-ransomware separation of duties</td></tr>
+    <tr><td><strong>Immutable vault</strong></td><td>WORM policy on RSV / Backup vault blocking recovery-point deletion or retention reduction; <strong>irreversible once locked</strong></td></tr>
+    <tr><td><strong>Contributor</strong></td><td>Create and manage the vault</td></tr>
+    <tr><td><strong>Site Recovery Contributor</strong></td><td>Enable replication, manage jobs (does not create the vault)</td></tr>
+    <tr><td><strong>Site Recovery Operator</strong></td><td>Run failover / failback</td></tr>
+    <tr><td><strong>Backup Contributor / Operator / Reader</strong></td><td>Equivalents for Backup</td></tr>
+  </tbody>
+</table>
+<h2>4. Storage: continuity</h2>
+<ul>
+  <li><strong>GRS / RA-GRS / GZRS / RA-GZRS</strong> for region; <strong>ZRS</strong> for datacenter. <strong>Unplanned failover</strong> (RPO ~15 min) leaves the account in <strong>LRS</strong> → reconfigure GRS/GZRS for failback; <strong>Planned failover</strong> (0 data loss) preserves <strong>GRS/GZRS</strong>.</li>
+  <li><strong>Azure File Sync</strong> for continuous file access when a site goes down (it is not backup).</li>
+  <li><strong>Immutable storage</strong> protects against deletion/modification, it does not restore.</li>
+</ul>
+<h2>5. Hybrid networking</h2>
+<table>
+  <colgroup>
+    <col style='width:13.81%'>
+    <col style='width:11.65%'>
+    <col style='width:25.18%'>
+    <col style='width:21.73%'>
+    <col style='width:27.63%'>
+  </colgroup>
+  <thead>
+    <tr><th>Technology</th><th>Medium</th><th>Encryption</th><th>Bandwidth / SLA</th><th>When</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Site-to-Site VPN</strong></td><td>Internet</td><td>IPsec/IKE</td><td>Up to ~10 Gbps (SKU); <strong>99.95 % gateway SLA</strong> (no Internet latency SLA)</td><td>Offices ↔ Azure; <strong>ExpressRoute failover</strong> ("must use Internet, no MPLS")</td></tr>
+    <tr><td><strong>Point-to-Site VPN</strong></td><td>Internet</td><td>SSTP/IKEv2/OpenVPN</td><td>Per client</td><td>Remote users; certificates (public root is uploaded, client stays) or Entra ID</td></tr>
+    <tr><td><strong>ExpressRoute</strong></td><td>Private circuit (provider, MPLS)</td><td><strong>Not encrypted by default</strong>; add IPsec over ER or <strong>MACsec</strong> (ER Direct)</td><td>50 Mbps–10 Gbps (provider) or 100 Gbps (<strong>ER Direct</strong>), SLA 99.95 %, <strong>redundant pair of cross connections</strong>; <strong>FastPath</strong> bypasses ER gateway</td><td>Private, predictable, high volume</td></tr>
+    <tr><td><strong>ExpressRoute Global Reach</strong></td><td>Microsoft backbone</td><td>—</td><td>—</td><td>Connect sites to each other via ER</td></tr>
+    <tr><td><strong>VNet peering</strong></td><td>Backbone</td><td>—</td><td>—</td><td>VNet ↔ VNet (regional/global); <strong>not transitive</strong>; "Use remote gateways" to share a gateway</td></tr>
+    <tr><td><strong>Virtual WAN</strong></td><td>Managed hubs</td><td>—</td><td>—</td><td>Multi-region, transitive, automatic P2S, ER (Standard)</td></tr>
+    <tr><td><strong>Azure Bastion</strong></td><td>—</td><td>TLS</td><td>—</td><td>RDP/SSH without public IP</td></tr>
+    <tr><td><strong>NAT Gateway</strong></td><td>—</td><td>—</td><td>—</td><td>Outbound Internet with a fixed IP</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Gateway Subnet</strong> required for VPN/ER gateways; Local Network Gateway represents the on-prem network.</li>
+  <li><strong>Zone-redundant gateways</strong> (AZ SKUs) for HA; VPN Gateway <strong>active-active</strong> for redundancy.</li>
+  <li><strong>Subnet sizing:</strong> Azure reserves <strong>5 IPs</strong>; /27 = 27 usable, /26 = 59, /25 = 123, /24 = 251. Never overlap with on-prem.</li>
+  <li><strong>UDR with NVA/firewall as next hop</strong> forces inspection; a single NVA = single point of failure → pair of NVAs + ILB or Azure Firewall.</li>
+  <li><strong>DNS:</strong> Private DNS Zones for multi-VNet and private endpoints; privatelink.* zone per service.</li>
+  <li><strong>Private Endpoint</strong> (private IP for the service; disable public network access separately) vs <strong>Service Endpoint</strong> (subnet → service over the backbone, public IP is kept).</li>
+</ul>
+<h2>6. Network security</h2>
+<table>
+  <colgroup>
+    <col style='width:25.32%'>
+    <col style='width:6.04%'>
+    <col style='width:48.06%'>
+    <col style='width:20.58%'>
+  </colgroup>
+  <thead>
+    <tr><th>Service</th><th>Layer</th><th>Filters by</th><th>When</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>NSG</strong></td><td>4</td><td>IP, port, protocol, service tags, ASGs</td><td>Subnet / NIC</td></tr>
+    <tr><td><strong>Application Security Groups</strong></td><td>4</td><td>Group NICs for NSG rules</td><td>Simplify NSGs</td></tr>
+    <tr><td><strong>Azure Firewall</strong></td><td>4-7</td><td>IP, port, <strong>FQDN</strong>, tags, threat intel; Premium: TLS inspection, IDPS</td><td>Central hub, FQDN filtering</td></tr>
+    <tr><td><strong>WAF</strong> (App Gateway / Front Door)</td><td>7</td><td>OWASP, bots, rate limit</td><td>Web apps</td></tr>
+    <tr><td><strong>DDoS Protection</strong></td><td>3-4</td><td>Volumetric</td><td>Public IPs</td></tr>
+    <tr><td><strong>JIT VM access</strong> (Defender)</td><td>—</td><td>Opens management ports temporarily</td><td>RDP/SSH on demand</td></tr>
+    <tr><td><strong>Network Watcher</strong></td><td>—</td><td>Diagnostics (IP flow verify, next hop, flow logs)</td><td>"allowed or denied"</td></tr>
+  </tbody>
+</table>
+<h2>7. Disaster recovery per service (cross summary)</h2>
+<table>
+  <colgroup>
+    <col style='width:27.63%'>
+    <col style='width:44.17%'>
+    <col style='width:28.2%'>
+  </colgroup>
+  <thead>
+    <tr><th>Service</th><th>DR mechanism with minimum downtime</th><th>Cheap mechanism (data)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>VM</td><td>ASR</td><td>Backup</td></tr>
+    <tr><td>SQL on VM</td><td>Asynchronous AG / Distributed AG</td><td>Backup + log shipping</td></tr>
+    <tr><td>Azure SQL DB</td><td>Auto-failover group</td><td>Geo-restore</td></tr>
+    <tr><td>Managed Instance</td><td>Auto-failover group</td><td>Geo-restore</td></tr>
+    <tr><td>MySQL/PostgreSQL Flexible</td><td>Cross-region read replica promotion (intra-region HA: <strong>Zone-redundant HA</strong>, sync, RPO 0)</td><td>Geo-redundant backup</td></tr>
+    <tr><td>Cosmos DB</td><td>Multi-region (writes or automatic failover)</td><td>Continuous backup</td></tr>
+    <tr><td>Storage</td><td>RA-GRS / RA-GZRS + account failover</td><td>GRS / GZRS + restore</td></tr>
+    <tr><td>Azure NetApp Files</td><td><strong>Cross-Region Replication (CRR)</strong> / Cross-Zone Replication</td><td>ANF Backup / snapshots</td></tr>
+    <tr><td>App Service / AKS</td><td>Two regions + Front Door / Traffic Manager</td><td>Redeploy from IaC</td></tr>
+    <tr><td>Key Vault</td><td>Automatically replicated to the paired region (or zone-redundant in unpaired regions)</td><td>Soft delete + purge protection</td></tr>
+  </tbody>
+</table>
+<h2>8. Decision tree</h2>
+<pre>What must survive and with what RPO/RTO?
+├─ Data only, hours of RTO, min cost ............. Backup (GRS vault, retention)
+├─ VM available in another region, RPO minutes ... ASR + Recovery Plan
+├─ Files/folders of a server ..................... MARS
+├─ SQL/Exchange/Hyper-V on-prem centralized ....... MABS
+├─ Backups resistant to a compromised admin ...... Resource Guard in another subscription
+├─ Private on-prem connection, SLA, high volume .. ExpressRoute (+ IPsec if encryption is required)
+├─ ExpressRoute failover over the Internet ....... Site-to-Site VPN
+├─ New offices with no special requirements ...... Site-to-Site VPN
+├─ VNet ↔ VNet ................................... Peering (Virtual WAN if transitivity/multi-region)
+└─ Traffic inspected by FQDN ..................... Azure Firewall (secured hub) + UDRs</pre>
+<h2>9. Signals → answer</h2>
+<table>
+  <colgroup>
+    <col style='width:66.47%'>
+    <col style='width:33.53%'>
+  </colgroup>
+  <thead>
+    <tr><th>Wording</th><th>Answer</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>"RPO 24 hours, RTO 15 min, regional, automated, min cost" (SQL VM)</td><td>Azure Site Recovery</td></tr>
+    <tr><td>"use RSV2 to protect VM2 (in RSV1), first step"</td><td>Stop backup in RSV1</td></tr>
+    <tr><td>"files and folders", "simplest"</td><td>MARS</td></tr>
+    <tr><td>"SQL Server / Exchange / SharePoint on-prem"</td><td>MABS</td></tr>
+    <tr><td>"ransomware" + "role in Sub2 first"</td><td>Resource Guard</td></tr>
+    <tr><td>"create and manage the vault"</td><td>Contributor</td></tr>
+    <tr><td>"ExpressRoute fails, use Internet, no MPLS"</td><td>Site-to-Site VPN</td></tr>
+    <tr><td>"private, redundant pair of cross connections"</td><td>ExpressRoute</td></tr>
+    <tr><td>"offices in two cities, new subscription"</td><td>Site-to-Site VPN</td></tr>
+    <tr><td>"encryption required over ExpressRoute"</td><td>IPsec over ER / MACsec</td></tr>
+    <tr><td>"30 VMs, on-prem 172.16.0.0/16, S2S VPN"</td><td>192.168.0.0/24</td></tr>
+    <tr><td>"force traffic through firewall between VNets"</td><td>UDRs with the firewall as next hop</td></tr>
+    <tr><td>"packets allowed or denied"</td><td>Network Watcher</td></tr>
+    <tr><td>"RDP/SSH without public IP"</td><td>Bastion</td></tr>
+    <tr><td>"temporary management ports"</td><td>JIT VM access</td></tr>
+  </tbody>
+</table>
+<h2>10. Mistakes to avoid</h2>
+<ol>
+  <li>Backup when an RTO of minutes is required → ASR.</li>
+  <li>Configuring RSV2 without first stopping the backup in RSV1.</li>
+  <li>Confusing the "Disaster recovery" section (ASR) with Backup.</li>
+  <li>Assuming ExpressRoute encrypts.</li>
+  <li>A second ExpressRoute as failover when MPLS is forbidden → VPN.</li>
+  <li>Forgetting the 5 reserved IPs when sizing subnets.</li>
+  <li>Treating peering as transitive.</li>
+</ol>
+</body></html>
